@@ -1,0 +1,522 @@
+/* ============================================================
+   Ketchup — Minimalist digest stylesheet
+   ============================================================ */
+
+/* --- CSS Variables ----------------------------------------- */
+:root {
+    --hn-color: #ff6600;
+    --reddit-color: #0079d3;
+    --rss-color: #666666;
+
+    --bg: #ffffff;
+    --text: #1a1a1a;
+    --text-muted: #666666;
+    --border: #e5e5e5;
+    --accent: #2563eb;
+
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 4px;
+    --radius-pill: 999px;
+
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    --space-2xl: 3rem;
+}
+
+/* --- Reset & Base ------------------------------------------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--font);
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+ul {
+    list-style: none;
+}
+
+/* --- Layout ------------------------------------------------- */
+.container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 var(--space-md);
+    width: 100%;
+}
+
+main.container {
+    flex: 1;
+    padding-top: var(--space-xl);
+    padding-bottom: var(--space-2xl);
+}
+
+/* --- Site Header -------------------------------------------- */
+.site-header {
+    border-bottom: 1px solid var(--border);
+    padding: var(--space-md) 0;
+}
+
+.site-header .container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.site-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+}
+
+.site-title:hover {
+    text-decoration: none;
+    color: var(--accent);
+}
+
+.site-header nav a {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.site-header nav a:hover {
+    color: var(--text);
+    text-decoration: none;
+}
+
+/* --- Site Footer -------------------------------------------- */
+.site-footer {
+    border-top: 1px solid var(--border);
+    padding: var(--space-lg) 0;
+    margin-top: auto;
+}
+
+.site-footer p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+/* --- Typography --------------------------------------------- */
+h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+h2 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+p {
+    margin-top: var(--space-sm);
+}
+
+/* --- Digest Header ------------------------------------------ */
+.digest-header {
+    margin-bottom: var(--space-xl);
+    padding-bottom: var(--space-lg);
+    border-bottom: 1px solid var(--border);
+}
+
+.digest-date {
+    margin-top: var(--space-xs);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* --- Digest Intro ------------------------------------------- */
+.digest-intro {
+    margin-bottom: var(--space-2xl);
+}
+
+.digest-intro p {
+    font-size: 1.05rem;
+    color: var(--text);
+    line-height: 1.7;
+    margin-top: 0;
+}
+
+/* --- Digest Sections --------------------------------------- */
+.digest-section {
+    margin-bottom: var(--space-2xl);
+}
+
+/* Section title styled as ── Title ── */
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: var(--space-lg);
+}
+
+.section-title::before,
+.section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background-color: var(--border);
+}
+
+/* --- Digest Item -------------------------------------------- */
+.digest-item {
+    padding: var(--space-lg) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.digest-item:last-child {
+    border-bottom: none;
+}
+
+.item-headline {
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.4;
+    margin-bottom: var(--space-sm);
+}
+
+.item-headline a {
+    color: var(--text);
+}
+
+.item-headline a:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+/* --- Source Badges ----------------------------------------- */
+.item-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+    background-color: #f3f4f6;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+}
+
+.source-hn,
+.source-hackernews {
+    background-color: #fff4ec;
+    color: #c24e00;
+    border-color: #ffd6b3;
+}
+
+.source-reddit {
+    background-color: #e8f3ff;
+    color: #005fa3;
+    border-color: #b3d4f5;
+}
+
+.source-rss {
+    background-color: #f5f5f5;
+    color: #555555;
+    border-color: #d9d9d9;
+}
+
+/* --- Item Summary & Why ------------------------------------ */
+.item-summary {
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    margin-top: 0;
+    margin-bottom: var(--space-sm);
+}
+
+.item-why {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-top: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.item-why strong {
+    color: var(--text);
+}
+
+/* --- Item Meta (tags + difficulty) ------------------------- */
+.item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.item-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+}
+
+.tag {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background-color: #f5f5f5;
+    padding: 2px 6px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+}
+
+/* Difficulty badges */
+.difficulty {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+}
+
+.difficulty-quick_read,
+.difficulty-quick {
+    background-color: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.difficulty-long_read,
+.difficulty-long {
+    background-color: #fef9ec;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.difficulty-deep_dive,
+.difficulty-deep {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.difficulty-medium {
+    background-color: #f5f3ff;
+    color: #6d28d9;
+    border: 1px solid #ddd6fe;
+}
+
+/* --- Item Actions (links + share) -------------------------- */
+.item-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+.item-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+}
+
+.source-link {
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    background-color: var(--bg);
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.source-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.share-btn {
+    font-family: var(--font);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 3px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--bg);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.share-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* --- Honorable Mentions ------------------------------------ */
+.honorable-mentions {
+    margin-bottom: var(--space-2xl);
+}
+
+.honorable-mentions ul {
+    margin-top: var(--space-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.honorable-mentions li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm);
+    font-size: 0.9rem;
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.honorable-mentions li:last-child {
+    border-bottom: none;
+}
+
+.honorable-mentions li::before {
+    content: "•";
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.honorable-mentions a {
+    color: var(--text);
+}
+
+.honorable-mentions a:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+/* --- Digest Meta Footer ------------------------------------ */
+.digest-meta {
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--border);
+}
+
+.digest-meta p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0;
+}
+
+/* --- Archive Page ------------------------------------------ */
+.archive h1 {
+    margin-bottom: var(--space-xl);
+}
+
+.archive-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.archive-list li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    padding: var(--space-md) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.archive-list li:first-child {
+    border-top: 1px solid var(--border);
+}
+
+.archive-list a {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.95rem;
+}
+
+.archive-list a:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.archive-meta {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.empty-state {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    padding: var(--space-xl) 0;
+    text-align: center;
+}
+
+/* --- Responsive --------------------------------------------- */
+@media (max-width: 480px) {
+    h1 {
+        font-size: 1.4rem;
+    }
+
+    .item-actions {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .archive-list li {
+        flex-direction: column;
+        gap: var(--space-xs);
+    }
+
+    .honorable-mentions li {
+        flex-wrap: wrap;
+    }
+}

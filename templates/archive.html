@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Ketchup — Archive{% endblock %}
+
+{% block content %}
+<div class="archive">
+    <h1>Archive</h1>
+
+    {% if digests %}
+    <ul class="archive-list">
+        {% for d in digests %}
+        <li>
+            <a href="/{{ d.digest_type }}/{{ d.number }}">
+                Ketchup #{{ d.number }}
+            </a>
+            <span class="archive-meta">
+                {{ d.digest_type }} · {{ d.period_end }} · {{ d.items_selected }} items
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-state">No digests yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
