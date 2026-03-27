@@ -1,0 +1,95 @@
+import logging
+from datetime import datetime, timezone
+
+import httpx
+
+from src.config import SubredditConfig
+from src.fetchers.base import BaseFetcher
+from src.models import RawItem
+
+logger = logging.getLogger(__name__)
+
+REDDIT_BASE = "https://www.reddit.com"
+
+
+class RedditFetcher(BaseFetcher):
+    def __init__(
+        self,
+        subreddits: list[SubredditConfig],
+        user_agent: str,
+        fetch_limit: int = 50,
+        timeframe: str = "week",
+    ):
+        self.subreddits = subreddits
+        self.user_agent = user_agent
+        self.fetch_limit = fetch_limit
+        self.timeframe = timeframe
+
+    async def fetch(self, since: datetime) -> list[RawItem]:
+        items: list[RawItem] = []
+        async with httpx.AsyncClient(
+            headers={"User-Agent": self.user_agent}, timeout=10.0
+        ) as client:
+            for sub_config in self.subreddits:
+                sub_items = await self._fetch_subreddit(client, sub_config, since)
+                items.extend(sub_items)
+        logger.info("Reddit: fetched %d items from %d subreddits", len(items), len(self.subreddits))
+        return items
+
+    async def _fetch_subreddit(
+        self,
+        client: httpx.AsyncClient,
+        sub_config: SubredditConfig,
+        since: datetime,
+    ) -> list[RawItem]:
+        subreddit = sub_config.name.lstrip("r/")
+        url = f"{REDDIT_BASE}/r/{subreddit}/top.json"
+        params = {"t": self.timeframe, "limit": self.fetch_limit}
+
+        try:
+            response = await client.get(url, params=params)
+            response.raise_for_status()
+        except httpx.HTTPError as e:
+            logger.warning("Reddit API error for %s: %s", sub_config.name, e)
+            return []
+
+        data = response.json()
+        items: list[RawItem] = []
+
+        for child in data.get("data", {}).get("children", []):
+            post = child.get("data", {})
+            score = post.get("score", 0)
+
+            if score < sub_config.min_score:
+                continue
+
+            created_utc = post.get("created_utc", 0)
+            published = datetime.fromtimestamp(created_utc, tz=timezone.utc)
+
+            permalink = post.get("permalink", "")
+            discussion_url = f"{REDDIT_BASE}{permalink}" if permalink else None
+            is_self = post.get("is_self", False)
+            content_url = post.get("url", "")
+
+            if is_self or "reddit.com" in content_url:
+                content_url = discussion_url or content_url
+
+            items.append(
+                RawItem(
+                    source_type="reddit",
+                    source_name=sub_config.name,
+                    external_id=post.get("id", ""),
+                    url=content_url,
+                    title=post.get("title", ""),
+                    score=score,
+                    comment_count=post.get("num_comments", 0),
+                    author=post.get("author"),
+                    published_at=published,
+                    snippet=post.get("selftext", "")[:500] or None,
+                    discussion_url=discussion_url,
+                    metadata={"subreddit": sub_config.name},
+                )
+            )
+
+        logger.info("Reddit %s: %d items (min_score=%d)", sub_config.name, len(items), sub_config.min_score)
+        return items
