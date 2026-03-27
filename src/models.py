@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from pydantic import BaseModel
+
 
 @dataclass
 class RawItem:
@@ -16,3 +18,47 @@ class RawItem:
     snippet: str | None = None
     discussion_url: str | None = None
     metadata: dict = field(default_factory=dict)
+
+
+class DigestSource(BaseModel):
+    platform: str  # "hackernews" | "reddit" | "rss"
+    url: str
+    score: int | None = None
+    comment_count: int | None = None
+    published_relative: str | None = None
+
+
+class DigestItem(BaseModel):
+    headline: str
+    summary: str
+    why_it_matters: str
+    tags: list[str]
+    difficulty: str  # "quick_read" | "deep_dive" | "technical" | "discussion"
+    sources: list[DigestSource]
+    original_url: str
+
+
+class DigestSection(BaseModel):
+    title: str
+    items: list[DigestItem]
+
+
+class HonorableMention(BaseModel):
+    headline: str
+    url: str
+    platform: str
+
+
+class DigestMeta(BaseModel):
+    sources_processed: int
+    items_fetched: int
+    items_selected: int
+    model: str
+    generated_at: str
+
+
+class DigestOutput(BaseModel):
+    intro: str
+    sections: list[DigestSection]
+    honorable_mentions: list[HonorableMention]
+    meta: DigestMeta
