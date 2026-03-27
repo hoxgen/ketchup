@@ -1,6 +1,6 @@
 import calendar
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import feedparser
 
@@ -27,7 +27,11 @@ class RSSFetcher(BaseFetcher):
         feed = feedparser.parse(feed_config.url)
 
         if feed.bozo and not feed.entries:
-            logger.warning("RSS feed error for %s: %s", feed_config.url, getattr(feed, "bozo_exception", "unknown"))
+            logger.warning(
+                "RSS feed error for %s: %s",
+                feed_config.url,
+                getattr(feed, "bozo_exception", "unknown"),
+            )
             return []
 
         feed_title = getattr(feed.feed, "title", feed_config.url)
@@ -65,7 +69,7 @@ class RSSFetcher(BaseFetcher):
     def _parse_date(entry) -> datetime | None:
         """Extract publication date from a feed entry."""
         if hasattr(entry, "published_parsed") and entry.published_parsed:
-            return datetime.fromtimestamp(calendar.timegm(entry.published_parsed), tz=timezone.utc)
+            return datetime.fromtimestamp(calendar.timegm(entry.published_parsed), tz=UTC)
         if hasattr(entry, "updated_parsed") and entry.updated_parsed:
-            return datetime.fromtimestamp(calendar.timegm(entry.updated_parsed), tz=timezone.utc)
+            return datetime.fromtimestamp(calendar.timegm(entry.updated_parsed), tz=UTC)
         return None

@@ -1,5 +1,5 @@
 import pytest
-from pathlib import Path
+
 from src.db.database import Database
 
 
@@ -45,5 +45,6 @@ async def test_normalized_url_unique_constraint(db):
     await db.execute(insert_sql, ("ext-1",))
 
     import aiosqlite
+
     with pytest.raises(aiosqlite.IntegrityError):
         await db.execute(insert_sql, ("ext-2",))

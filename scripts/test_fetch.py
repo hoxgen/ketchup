@@ -4,10 +4,9 @@
 import argparse
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -31,7 +30,7 @@ async def main():
         return
 
     digest = configs[args.digest]
-    since = datetime.now(timezone.utc) - timedelta(days=7)
+    since = datetime.now(UTC) - timedelta(days=7)
 
     if args.source in ("reddit", "all"):
         from src.fetchers.reddit import RedditFetcher

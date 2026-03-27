@@ -1,7 +1,8 @@
-import os
 from pathlib import Path
+
 import pytest
-from src.config import AppSettings, load_digest_configs, DigestConfig
+
+from src.config import AppSettings, load_digest_configs
 
 
 def test_app_settings_loads_from_env(monkeypatch):

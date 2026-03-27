@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -64,7 +64,7 @@ class RedditFetcher(BaseFetcher):
                 continue
 
             created_utc = post.get("created_utc", 0)
-            published = datetime.fromtimestamp(created_utc, tz=timezone.utc)
+            published = datetime.fromtimestamp(created_utc, tz=UTC)
 
             permalink = post.get("permalink", "")
             discussion_url = f"{REDDIT_BASE}{permalink}" if permalink else None
@@ -91,5 +91,10 @@ class RedditFetcher(BaseFetcher):
                 )
             )
 
-        logger.info("Reddit %s: %d items (min_score=%d)", sub_config.name, len(items), sub_config.min_score)
+        logger.info(
+            "Reddit %s: %d items (min_score=%d)",
+            sub_config.name,
+            len(items),
+            sub_config.min_score,
+        )
         return items

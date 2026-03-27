@@ -1,22 +1,37 @@
-# CLAUDE.md — Ketchup
+# CLAUDE.md — Ketchup (Zprávy pro mě)
 
-## Stack (plánovaný)
-- Next.js 14, TypeScript, Tailwind, Prisma, PostgreSQL
+## Projekt
+AI-generované týdenní digesty z komunitních zdrojů (Reddit, HN, RSS).
+Multi-digest architektura, MVP = jeden digest `ux-tech`.
 
-> Projekt zatím není inicializovaný. Až se vytvoří `package.json`, doplň sem skutečné příkazy.
+## Dokumentace
+- `docs/PRD.md` — produktové požadavky, formát digestu, acceptance criteria
+- `docs/TECH_SPEC.md` — architektura, DB schéma, API kontrakty, JSON schema
+- `docs/ROADMAP.md` — fáze 0–7, úkoly, definition of done, kontext pro AI
+
+## Stack
+- Python 3.12+, FastAPI, SQLite (aiosqlite), Jinja2, httpx, feedparser
+- LLM: OpenAI API (gpt-4o-mini), structured JSON output
+- Notifikace: python-telegram-bot
+- Config: pydantic-settings (.env) + pyyaml (config.yaml)
 
 ## Příkazy
-- Dev server: `npm run dev`
-- Build: `npm run build`
-- Lint: `npm run lint`
-- Testy: `npm run test`
-
-## Workflow
-- Nikdy necommituj s failing testy
-- Po změně Prisma schématu spusť `npx prisma generate`
-- Env proměnné patří do `.env.local`
+- Testy: `pytest`
+- Dev server: `uvicorn src.main:app --reload`
+- Pipeline: `python scripts/run_pipeline.py --digest ux-tech`
+- Lint: `ruff check .`
+- Format: `ruff format .`
 
 ## Konvence
-- Komponenty: PascalCase v `src/components/`
-- API routes: kebab-case
-- TypeScript strict mode
+- Async/await všude (httpx, aiosqlite, telegram)
+- Type hints povinné
+- Pydantic modely pro validaci dat
+- Logování přes `logging` modul (ne print)
+- Conventional commits: `feat(fetchers): implement Reddit fetcher`
+- Adresářová struktura dle TECH_SPEC.md sekce 2
+
+## Workflow
+- Před prací přečti ROADMAP.md — aktuální fáze a úkoly
+- Po každé fázi spusť testy
+- Nikdy necommituj s failing testy
+- Env proměnné (secrets) v `.env`, digest config v `config.yaml`

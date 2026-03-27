@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -44,9 +44,7 @@ class HackerNewsFetcher(BaseFetcher):
             discussion_url = f"{HN_ITEM_URL}{object_id}"
             content_url = hit.get("url") or discussion_url
 
-            published = datetime.fromtimestamp(
-                hit.get("created_at_i", 0), tz=timezone.utc
-            )
+            published = datetime.fromtimestamp(hit.get("created_at_i", 0), tz=UTC)
 
             items.append(
                 RawItem(
