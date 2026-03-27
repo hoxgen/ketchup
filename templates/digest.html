@@ -14,11 +14,12 @@
     </div>
 
     {% for section in digest.content.sections %}
+    {% set section_index = loop.index %}
     <section class="digest-section">
         <h2 class="section-title">{{ section.title }}</h2>
 
-        {% for item in section.items %}
-        <div class="digest-item" id="item-{{ loop.parent.loop.index }}-{{ loop.index }}">
+        {% for item in section['items'] %}
+        <div class="digest-item" id="item-{{ section_index }}-{{ loop.index }}">
             <h3 class="item-headline">
                 <a href="{{ item.original_url }}">{{ item.headline }}</a>
             </h3>
