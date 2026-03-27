@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Pipeline orchestrator. Run: python scripts/run_pipeline.py --digest ux-tech"""
+
+import argparse
+import asyncio
+import logging
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.config import AppSettings, load_digest_configs
+from src.db.database import Database
+from src.pipeline import run_digest_pipeline
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger(__name__)
+
+
+async def main():
+    parser = argparse.ArgumentParser(description="Run digest pipeline")
+    parser.add_argument(
+        "--digest",
+        help="Digest ID to run (e.g., 'ux-tech'). If omitted, runs all due digests.",
+    )
+    args = parser.parse_args()
+
+    settings = AppSettings()
+    configs = load_digest_configs(Path("config.yaml"))
+
+    db = Database(settings.database_path)
+    await db.initialize()
+
+    try:
+        if args.digest:
+            if args.digest not in configs:
+                logger.error("Digest '%s' not found in config.yaml", args.digest)
+                sys.exit(1)
+            await run_digest_pipeline(args.digest, configs[args.digest], settings, db)
+        else:
+            # Run all configured digests (schedule checking TBD)
+            for digest_id, digest_config in configs.items():
+                try:
+                    await run_digest_pipeline(digest_id, digest_config, settings, db)
+                except Exception:
+                    logger.exception("Pipeline failed for '%s'", digest_id)
+    finally:
+        await db.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
