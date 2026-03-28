@@ -1,0 +1,105 @@
+# Ketchup
+
+AI-generated weekly news digests from community sources (Reddit, Hacker News, RSS).
+
+Fetches posts from configured sources, deduplicates by URL, sends them to an LLM for synthesis, and publishes a structured digest as a web page and static HTML.
+
+## Quick Start
+
+```bash
+# Clone and set up
+git clone https://github.com/hoxgen/ketchup.git
+cd ketchup
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Configure
+cp .env.example .env
+# Edit .env — set at minimum LLM_API_KEY (OpenAI key)
+
+# Generate a digest
+python scripts/run_pipeline.py --digest ux-tech
+
+# View it
+uvicorn src.main:app --port 8000
+# Open http://localhost:8000
+```
+
+## Configuration
+
+### `.env` — secrets and infrastructure
+
+| Variable | Required | Description |
+|---|---|---|
+| `LLM_API_KEY` | Yes | OpenAI API key |
+| `LLM_MODEL` | No | Model to use (default: `gpt-4o-mini`) |
+| `REDDIT_USER_AGENT` | No | User-Agent for Reddit API (default: `ketchup/0.1`) |
+| `DATABASE_PATH` | No | SQLite path (default: `data/ketchup.db`) |
+| `DIGEST_OUTPUT_DIR` | No | Static HTML output (default: `data/digests`) |
+
+### `config.yaml` — digest definitions
+
+Each digest defines its sources (subreddits, HN filters, RSS feeds), schedule, and LLM prompt. See the included `ux-tech` digest as an example.
+
+## Commands
+
+```bash
+# Generate digest
+python scripts/run_pipeline.py --digest ux-tech
+
+# Run all configured digests
+python scripts/run_pipeline.py
+
+# Start web server (development)
+uvicorn src.main:app --reload --port 8000
+
+# Test fetchers manually
+python scripts/test_fetch.py --source hackernews
+python scripts/test_fetch.py --source reddit
+python scripts/test_fetch.py --source rss
+
+# Run tests
+pytest
+
+# Lint and format
+ruff check .
+ruff format .
+```
+
+## Project Structure
+
+```
+src/
+  config.py              # Settings (.env) + digest config (config.yaml)
+  models.py              # RawItem, DigestOutput and sub-models
+  main.py                # FastAPI web server
+  pipeline.py            # Pipeline orchestrator
+  db/
+    database.py          # SQLite async wrapper
+    migrations.py        # Schema definition
+  fetchers/
+    base.py              # BaseFetcher ABC
+    reddit.py            # Reddit JSON API
+    hackernews.py        # HN Algolia API
+    rss.py               # RSS/Atom via feedparser
+  processing/
+    url_normalizer.py    # URL normalization for dedup
+    aggregator.py        # Dedup + cross-source merge
+    synthesizer.py       # OpenAI LLM synthesis
+  publishing/
+    html_generator.py    # Static HTML generation
+
+templates/               # Jinja2 templates (base, digest, archive)
+static/                  # CSS + JS
+prompts/                 # LLM system prompts per digest
+scripts/                 # CLI tools
+```
+
+## Stack
+
+Python 3.12+, FastAPI, SQLite (aiosqlite), Jinja2, httpx, feedparser, OpenAI API, Pydantic
+
+## License
+
+Private project.
