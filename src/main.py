@@ -1,38 +1,54 @@
+import asyncio
 import json
 import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src.config import AppSettings
+from src.config import AppSettings, load_digest_configs
 from src.db.database import Database
+from src.pipeline import run_digest_pipeline
+from src.scheduler import is_digest_due
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Ketchup", description="AI-generated news digests")
-
-templates = Jinja2Templates(directory="templates")
-app.mount("/static", StaticFiles(directory="static"), name="static")
-
-# Initialized on startup
 db: Database | None = None
 
 
-@app.on_event("startup")
-async def startup():
+async def _run_due_digests(settings: AppSettings, database: Database) -> None:
+    """Check all digests and run any that are due. Runs as a background task."""
+    configs = load_digest_configs(Path("config.yaml"))
+    for digest_id, digest_config in configs.items():
+        try:
+            if not await is_digest_due(digest_id, digest_config, database):
+                continue
+            logger.info("Digest '%s' is due — starting pipeline in background", digest_id)
+            await run_digest_pipeline(digest_id, digest_config, settings, database)
+        except Exception:
+            logger.exception("Background pipeline failed for '%s'", digest_id)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global db
     settings = AppSettings()
     db = Database(settings.database_path)
     await db.initialize()
     logger.info("Database initialized at %s", settings.database_path)
-
-
-@app.on_event("shutdown")
-async def shutdown():
+    asyncio.create_task(_run_due_digests(settings, db))
+    yield
     if db:
         await db.close()
+
+
+app = FastAPI(title="Ketchup", description="AI-generated news digests", lifespan=lifespan)
+
+templates = Jinja2Templates(directory="templates")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)

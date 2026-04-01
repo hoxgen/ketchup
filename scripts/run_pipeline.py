@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.config import AppSettings, load_digest_configs
 from src.db.database import Database
 from src.pipeline import run_digest_pipeline
+from src.scheduler import is_digest_due
 
 logging.basicConfig(
     level=logging.INFO,
@@ -42,9 +43,12 @@ async def main():
                 sys.exit(1)
             await run_digest_pipeline(args.digest, configs[args.digest], settings, db)
         else:
-            # Run all configured digests (schedule checking TBD)
+            # Run digests that are due according to their schedule
             for digest_id, digest_config in configs.items():
                 try:
+                    if not await is_digest_due(digest_id, digest_config, db):
+                        logger.info("Digest '%s' is not due yet, skipping", digest_id)
+                        continue
                     await run_digest_pipeline(digest_id, digest_config, settings, db)
                 except Exception:
                     logger.exception("Pipeline failed for '%s'", digest_id)

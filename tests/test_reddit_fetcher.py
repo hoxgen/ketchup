@@ -9,7 +9,7 @@ from src.fetchers.reddit import RedditFetcher
 
 @respx.mock
 async def test_reddit_fetcher_returns_raw_items(reddit_response_data):
-    respx.get("https://www.reddit.com/r/webdev/top.json").mock(
+    respx.get("https://old.reddit.com/r/webdev/top.json").mock(
         return_value=httpx.Response(200, json=reddit_response_data)
     )
 
@@ -32,12 +32,12 @@ async def test_reddit_fetcher_returns_raw_items(reddit_response_data):
     assert item.score == 247
     assert item.comment_count == 89
     assert item.external_id == "abc123"
-    assert item.discussion_url == "https://www.reddit.com/r/webdev/comments/abc123/new_css_feature/"
+    assert item.discussion_url == "https://old.reddit.com/r/webdev/comments/abc123/new_css_feature/"
 
 
 @respx.mock
 async def test_reddit_fetcher_self_post_uses_discussion_url(reddit_response_data):
-    respx.get("https://www.reddit.com/r/webdev/top.json").mock(
+    respx.get("https://old.reddit.com/r/webdev/top.json").mock(
         return_value=httpx.Response(200, json=reddit_response_data)
     )
 
@@ -56,7 +56,7 @@ async def test_reddit_fetcher_self_post_uses_discussion_url(reddit_response_data
 
 @respx.mock
 async def test_reddit_fetcher_handles_api_error():
-    respx.get("https://www.reddit.com/r/webdev/top.json").mock(return_value=httpx.Response(503))
+    respx.get("https://old.reddit.com/r/webdev/top.json").mock(return_value=httpx.Response(503))
 
     fetcher = RedditFetcher(
         subreddits=[SubredditConfig(name="r/webdev", min_score=0)],
@@ -72,10 +72,10 @@ async def test_reddit_fetcher_handles_api_error():
 
 @respx.mock
 async def test_reddit_fetcher_multiple_subreddits(reddit_response_data):
-    respx.get("https://www.reddit.com/r/webdev/top.json").mock(
+    respx.get("https://old.reddit.com/r/webdev/top.json").mock(
         return_value=httpx.Response(200, json=reddit_response_data)
     )
-    respx.get("https://www.reddit.com/r/javascript/top.json").mock(
+    respx.get("https://old.reddit.com/r/javascript/top.json").mock(
         return_value=httpx.Response(200, json=reddit_response_data)
     )
 

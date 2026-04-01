@@ -9,7 +9,7 @@ from src.models import RawItem
 
 logger = logging.getLogger(__name__)
 
-REDDIT_BASE = "https://www.reddit.com"
+REDDIT_BASE = "https://old.reddit.com"
 
 
 class RedditFetcher(BaseFetcher):
