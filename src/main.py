@@ -103,6 +103,11 @@ async def api_latest_digest(digest_type: str):
     return digest
 
 
+@app.get("/styleguide", response_class=HTMLResponse)
+async def styleguide(request: Request):
+    return templates.TemplateResponse(request, "styleguide.html", {})
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
