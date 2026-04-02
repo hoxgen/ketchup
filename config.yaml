@@ -1,13 +1,12 @@
 digests:
-  ux-tech:
-    name: "UX & AI Weekly"
+  tech:
+    name: "Tech"
     language: en
     schedule: "weekly:sunday:20:00"
     max_items: 12
     sources:
       reddit:
         subreddits:
-          - { name: "r/userexperience", min_score: 10 }
           - { name: "r/webdev", min_score: 10 }
           - { name: "r/javascript", min_score: 15 }
           - { name: "r/LocalLLaMA", min_score: 10 }
@@ -20,6 +19,31 @@ digests:
       rss:
         feeds:
           - url: "https://simonwillison.net/atom/everything/"
-          - url: "https://css-tricks.com/feed/"
     llm:
-      system_prompt_file: "prompts/ux-tech.md"
+      system_prompt_file: "prompts/tech.md"
+
+  design:
+    name: "Design"
+    language: en
+    schedule: "weekly:sunday:20:00"
+    max_items: 12
+    sources:
+      reddit:
+        subreddits:
+          - { name: "r/userexperience", min_score: 10 }
+          - { name: "r/UI_Design", min_score: 10 }
+          - { name: "r/web_design", min_score: 10 }
+          - { name: "r/graphic_design", min_score: 10 }
+          - { name: "r/Frontend", min_score: 10 }
+        fetch_limit: 50
+        timeframe: "week"
+      hackernews:
+        min_points: 20
+        hits_per_page: 100
+      rss:
+        feeds:
+          - url: "https://css-tricks.com/feed/"
+          - url: "https://alistapart.com/main/feed/"
+          - url: "https://www.smashingmagazine.com/feed/"
+    llm:
+      system_prompt_file: "prompts/design.md"

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Ketchup — Headlines{% endblock %}
+
+{% block content %}
+<div id="masonry" class="masonry"></div>
+
+<script type="module">
+import { prepare, layout } from 'https://esm.sh/@chenglou/pretext@0.0.4'
+
+const items = {{ items | tojson }};
+const COLS = window.innerWidth < 600 ? 1 : window.innerWidth < 900 ? 2 : 3;
+const GAP = 20;
+const container = document.getElementById('masonry');
+const containerWidth = container.offsetWidth || 720;
+const colWidth = (containerWidth - GAP * (COLS - 1)) / COLS;
+
+// Assign font size based on source engagement (higher = bigger)
+function importance(item) {
+  let score = 0;
+  for (const s of (item.sources || [])) {
+    score += (s.score || 0) + (s.comment_count || 0) * 2;
+  }
+  return score;
+}
+
+// Sort by importance descending
+items.sort((a, b) => importance(b) - importance(a));
+
+// Map importance to font size: top item gets 48px, rest scale down
+const maxImp = importance(items[0]) || 1;
+function fontSize(item) {
+  const ratio = importance(item) / maxImp;
+  // 28px to 48px range
+  return Math.round(28 + ratio * 20);
+}
+
+// Measure and place items
+const colHeights = new Array(COLS).fill(0);
+
+for (const item of items) {
+  const fs = fontSize(item);
+  const font = `800 ${fs}px "Big Shoulders Text", system-ui, sans-serif`;
+  const lineHeight = Math.round(fs * 1.1);
+
+  // Use pretext to measure text height
+  const prepared = prepare(item.headline, font);
+  const measured = layout(prepared, colWidth - 32, lineHeight); // 32px = padding
+
+  // Find shortest column
+  let minCol = 0;
+  for (let i = 1; i < COLS; i++) {
+    if (colHeights[i] < colHeights[minCol]) minCol = i;
+  }
+
+  const x = minCol * (colWidth + GAP);
+  const y = colHeights[minCol];
+
+  // Build the card
+  const card = document.createElement('a');
+  card.href = item.original_url;
+  card.target = '_blank';
+  card.rel = 'noopener';
+  card.className = 'masonry-card';
+  card.style.cssText = `
+    position: absolute;
+    left: ${x}px;
+    top: ${y}px;
+    width: ${colWidth}px;
+  `;
+
+  const headline = document.createElement('div');
+  headline.className = 'masonry-headline';
+  headline.textContent = item.headline;
+  headline.style.cssText = `font-size: ${fs}px; line-height: ${lineHeight}px;`;
+
+  const meta = document.createElement('div');
+  meta.className = 'masonry-meta';
+  const sources = (item.sources || []).map(s => {
+    let parts = [s.platform];
+    if (s.score) parts.push(s.score + ' pts');
+    if (s.comment_count) parts.push(s.comment_count + ' comments');
+    return parts.join(' · ');
+  }).join('  ');
+  meta.textContent = sources;
+
+  card.appendChild(headline);
+  card.appendChild(meta);
+  container.appendChild(card);
+
+  // Update column height: measured text height + meta + padding + gap
+  const cardHeight = measured.height + 36 + GAP; // 36 = meta + padding
+  colHeights[minCol] += cardHeight;
+}
+
+// Set container height
+container.style.height = Math.max(...colHeights) + 'px';
+</script>
+{% endblock %}

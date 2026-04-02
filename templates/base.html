@@ -15,6 +15,12 @@
             </nav>
         </div>
     </header>
+    {% if feeds is defined %}
+    {% from "components/feed_tabs.html" import feed_tabs %}
+    <div class="container">
+        {{ feed_tabs(feeds, active_feed) }}
+    </div>
+    {% endif %}
     <main class="container">
         {% block content %}{% endblock %}
     </main>

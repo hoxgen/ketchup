@@ -1,0 +1,13 @@
+{# Feed tabs — unified navigation between digest types #}
+{% macro feed_tabs(feeds, active_feed) %}
+{% if feeds and feeds | length > 1 %}
+<nav class="feed-tabs">
+    {% for feed in feeds %}
+    <a href="/{{ feed.id }}/latest"
+       class="feed-tab{% if feed.id == active_feed %} feed-tab--active{% endif %}">
+        {{ feed.name }}
+    </a>
+    {% endfor %}
+</nav>
+{% endif %}
+{% endmacro %}
