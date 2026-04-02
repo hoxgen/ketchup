@@ -1,0 +1,23 @@
+{# Digest item card — single source of truth for article rendering #}
+{% macro item_card(item, section_index, item_index) %}
+<div class="digest-item" id="item-{{ section_index }}-{{ item_index }}">
+    <h3 class="item-headline">
+        <a href="{{ item.original_url }}">{{ item.headline }}</a>
+    </h3>
+
+    <div class="item-sources">
+        {% for source in item.sources %}
+        <a href="{{ source.url }}" class="source-badge source-{{ source.platform }}" target="_blank" rel="noopener">
+            {{ source.platform | capitalize }}
+            {% if source.score %}· {{ source.score }} pts{% endif %}
+            {% if source.comment_count %}· {{ source.comment_count }} comments{% endif %}
+            {% if source.published_relative %}· {{ source.published_relative }}{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+
+    <p class="item-summary">{{ item.summary }}</p>
+
+    <p class="item-why"><strong>Why this matters:</strong> {{ item.why_it_matters }}</p>
+</div>
+{% endmacro %}

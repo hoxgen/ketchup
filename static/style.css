@@ -3,6 +3,7 @@
    All values come from tokens.css — no magic numbers here.
    ============================================================ */
 
+@import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@800&family=Noto+Serif:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400&display=swap");
 @import url("/static/tokens.css");
 
 /* --- Reset & Base ------------------------------------------- */
@@ -72,6 +73,7 @@ main.container {
 }
 
 .site-title {
+  font-family: var(--font-sans);
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   color: var(--text);
@@ -111,22 +113,25 @@ main.container {
 /* --- Typography --------------------------------------------- */
 
 h1 {
+  font-family: var(--font-display);
   font-size: var(--text-4xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-4xl);
   letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-2xl);
 }
 
 h3 {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-xl);
 }
 
 p {
@@ -156,7 +161,7 @@ p {
 .digest-intro p {
   font-size: var(--text-lg);
   color: var(--text);
-  line-height: var(--leading-relaxed);
+  line-height: var(--leading-lg);
   margin-top: 0;
 }
 
@@ -198,9 +203,9 @@ p {
 }
 
 .item-headline {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-xl);
   margin-bottom: var(--space-sm);
 }
 
@@ -226,6 +231,7 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.2em;
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   padding: 2px 8px;
@@ -234,6 +240,13 @@ p {
   background-color: var(--bg-muted);
   color: var(--text-muted);
   border: 1px solid var(--border);
+  text-decoration: none;
+  transition: border-color var(--transition), opacity var(--transition);
+}
+
+.source-badge:hover {
+  opacity: 0.8;
+  text-decoration: none;
 }
 
 .source-hn,
@@ -277,119 +290,6 @@ p {
   color: var(--text);
 }
 
-/* --- Item Meta (tags + difficulty) ------------------------- */
-
-.item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
-}
-
-.item-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.tag {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  background-color: var(--bg-muted);
-  padding: 2px 6px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-}
-
-/* Difficulty badges */
-
-.difficulty {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-}
-
-.difficulty-quick_read,
-.difficulty-quick {
-  background-color: var(--color-quick-bg);
-  color: var(--color-quick-text);
-  border: 1px solid var(--color-quick-border);
-}
-
-.difficulty-medium {
-  background-color: var(--color-medium-bg);
-  color: var(--color-medium-text);
-  border: 1px solid var(--color-medium-border);
-}
-
-.difficulty-long_read,
-.difficulty-long {
-  background-color: var(--color-long-bg);
-  color: var(--color-long-text);
-  border: 1px solid var(--color-long-border);
-}
-
-.difficulty-deep_dive,
-.difficulty-deep {
-  background-color: var(--color-deep-bg);
-  color: var(--color-deep-text);
-  border: 1px solid var(--color-deep-border);
-}
-
-/* --- Item Actions (links + share) -------------------------- */
-
-.item-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.item-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.source-link {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  padding: 3px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  background-color: var(--bg);
-  transition: border-color var(--transition), color var(--transition);
-}
-
-.source-link:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.share-btn {
-  font-family: var(--font);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  padding: 3px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background-color: var(--bg);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: border-color var(--transition), color var(--transition);
-}
-
-.share-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 
 /* --- Honorable Mentions ------------------------------------ */
 
@@ -423,11 +323,11 @@ p {
   flex-shrink: 0;
 }
 
-.honorable-mentions a {
+.honorable-mentions a:not(.source-badge) {
   color: var(--text);
 }
 
-.honorable-mentions a:hover {
+.honorable-mentions a:not(.source-badge):hover {
   color: var(--accent);
   text-decoration: none;
 }
@@ -500,11 +400,6 @@ p {
 @media (max-width: 480px) {
   h1 {
     font-size: var(--text-3xl);
-  }
-
-  .item-actions {
-    flex-direction: column;
-    align-items: flex-start;
   }
 
   .archive-list li {

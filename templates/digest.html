@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/item_card.html" import item_card %}
 
 {% block title %}Ketchup #{{ digest.number }} — {{ digest.digest_type }}{% endblock %}
 
@@ -19,50 +20,7 @@
         <h2 class="section-title">{{ section.title }}</h2>
 
         {% for item in section['items'] %}
-        <div class="digest-item" id="item-{{ section_index }}-{{ loop.index }}">
-            <h3 class="item-headline">
-                <a href="{{ item.original_url }}">{{ item.headline }}</a>
-            </h3>
-
-            <div class="item-sources">
-                {% for source in item.sources %}
-                <span class="source-badge source-{{ source.platform }}">
-                    {{ source.platform | capitalize }}
-                    {% if source.score %}· {{ source.score }} pts{% endif %}
-                    {% if source.comment_count %}· {{ source.comment_count }} comments{% endif %}
-                    {% if source.published_relative %}· {{ source.published_relative }}{% endif %}
-                </span>
-                {% endfor %}
-            </div>
-
-            <p class="item-summary">{{ item.summary }}</p>
-
-            <p class="item-why"><strong>Why this matters:</strong> {{ item.why_it_matters }}</p>
-
-            <div class="item-meta">
-                <div class="item-tags">
-                    {% for tag in item.tags %}
-                    <span class="tag">#{{ tag }}</span>
-                    {% endfor %}
-                </div>
-                <span class="difficulty difficulty-{{ item.difficulty }}">
-                    {{ item.difficulty | replace('_', ' ') | capitalize }}
-                </span>
-            </div>
-
-            <div class="item-actions">
-                <div class="item-links">
-                    {% for source in item.sources %}
-                    <a href="{{ source.url }}" class="source-link" target="_blank" rel="noopener">
-                        {{ source.platform | capitalize }}
-                    </a>
-                    {% endfor %}
-                </div>
-                <button class="share-btn" data-url="{{ item.original_url }}" data-title="{{ item.headline }}">
-                    Share
-                </button>
-            </div>
-        </div>
+        {{ item_card(item, section_index, loop.index) }}
         {% endfor %}
     </section>
     {% endfor %}
@@ -74,7 +32,7 @@
             {% for mention in digest.content.honorable_mentions %}
             <li>
                 <a href="{{ mention.url }}" target="_blank" rel="noopener">{{ mention.headline }}</a>
-                <span class="source-badge source-{{ mention.platform }}">{{ mention.platform | capitalize }}</span>
+                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.platform | capitalize }}</a>
             </li>
             {% endfor %}
         </ul>
