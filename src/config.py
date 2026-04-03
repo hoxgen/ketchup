@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Optional
 
 import yaml
 from pydantic import BaseModel
@@ -16,6 +17,9 @@ class AppSettings(BaseSettings):
 
     telegram_bot_token: str = ""
     telegram_channel_id: str = ""
+
+    twitter_auth_token: str = ""
+    twitter_ct0: str = ""
 
     database_path: Path = Path("data/ketchup.db")
     digest_output_dir: Path = Path("data/digests")
@@ -54,7 +58,7 @@ class RSSSourceConfig(BaseModel):
 
 class SourcesConfig(BaseModel):
     reddit: RedditSourceConfig = RedditSourceConfig()
-    hackernews: HackerNewsSourceConfig = HackerNewsSourceConfig()
+    hackernews: Optional[HackerNewsSourceConfig] = None
     rss: RSSSourceConfig = RSSSourceConfig()
 
 

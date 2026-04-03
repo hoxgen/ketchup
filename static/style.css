@@ -101,7 +101,6 @@ main.container {
 .feed-tabs {
   display: flex;
   gap: var(--space-xs);
-  padding: var(--space-sm) 0;
 }
 
 .feed-tab {

@@ -34,16 +34,22 @@ digests:
           - { name: "r/UI_Design", min_score: 10 }
           - { name: "r/web_design", min_score: 10 }
           - { name: "r/graphic_design", min_score: 10 }
-          - { name: "r/Frontend", min_score: 10 }
         fetch_limit: 50
         timeframe: "week"
-      hackernews:
-        min_points: 20
-        hits_per_page: 100
       rss:
         feeds:
           - url: "https://css-tricks.com/feed/"
           - url: "https://alistapart.com/main/feed/"
           - url: "https://www.smashingmagazine.com/feed/"
+          - url: "https://heydesigner.com/feed/"
+          - url: "https://uxdesign.cc/feed"
+          - url: "https://www.nngroup.com/feed/rss/"
+          - url: "https://tympanus.net/codrops/feed/"
+          - url: "https://sidebar.io/feed.xml"
+          # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
+          - url: "http://localhost:1200/twitter/user/lukew"        # Luke Wroblewski — UX/product design
+          - url: "http://localhost:1200/twitter/user/jmspool"      # Jared Spool — UX research
+          - url: "http://localhost:1200/twitter/user/brad_frost"   # Brad Frost — design systems
+          - url: "http://localhost:1200/twitter/user/danmall"      # Dan Mall — design systems
     llm:
       system_prompt_file: "prompts/design.md"

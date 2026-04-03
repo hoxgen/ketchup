@@ -72,14 +72,19 @@ async def index(request: Request):
 
 
 @app.get("/archive", response_class=HTMLResponse)
-async def archive(request: Request):
-    """List all digests."""
-    rows = await db.execute_fetchall(
-        "SELECT digest_type, number, period_end, items_selected "
-        "FROM digests ORDER BY created_at DESC"
-    )
+async def archive(request: Request, feed: str | None = None):
+    """List digests for the given feed (defaults to first configured)."""
+    active_feed = feed or (list(digest_configs.keys())[0] if digest_configs else None)
+    if active_feed:
+        rows = await db.execute_fetchall(
+            "SELECT digest_type, number, period_end, items_selected "
+            "FROM digests WHERE digest_type = ? ORDER BY created_at DESC",
+            (active_feed,),
+        )
+    else:
+        rows = []
     return templates.TemplateResponse(
-        request, "archive.html", {"digests": rows, "feeds": _feeds(), "active_feed": None}
+        request, "archive.html", {"digests": rows, "feeds": _feeds(), "active_feed": active_feed}
     )
 
 

@@ -10,17 +10,15 @@
     <header class="site-header">
         <div class="container">
             <a href="/" class="site-title">Ketchup</a>
+            {% if feeds is defined and feeds %}
+            {% from "components/feed_tabs.html" import feed_tabs %}
+            {{ feed_tabs(feeds, active_feed) }}
+            {% endif %}
             <nav>
-                <a href="/archive">Archive</a>
+                <a href="/archive{% if active_feed %}?feed={{ active_feed }}{% endif %}">Archive</a>
             </nav>
         </div>
     </header>
-    {% if feeds is defined %}
-    {% from "components/feed_tabs.html" import feed_tabs %}
-    <div class="container">
-        {{ feed_tabs(feeds, active_feed) }}
-    </div>
-    {% endif %}
     <main class="container">
         {% block content %}{% endblock %}
     </main>

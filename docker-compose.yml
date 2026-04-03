@@ -1,0 +1,11 @@
+services:
+  rsshub:
+    image: diygod/rsshub
+    restart: always
+    ports:
+      - "1200:8000"
+    env_file:
+      - .env
+    environment:
+      TWITTER_AUTH_TOKEN: ${TWITTER_AUTH_TOKEN}
+      TWITTER_CT0: ${TWITTER_CT0}

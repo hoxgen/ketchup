@@ -37,7 +37,7 @@ async def run_digest_pipeline(
         items = await fetcher.fetch(since)
         all_items.extend(items)
 
-    if digest_config.sources.hackernews.min_points > 0:
+    if digest_config.sources.hackernews is not None:
         fetcher = HackerNewsFetcher(
             min_points=digest_config.sources.hackernews.min_points,
             hits_per_page=digest_config.sources.hackernews.hits_per_page,

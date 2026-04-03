@@ -106,7 +106,7 @@ async def test_get_nonexistent_digest(client):
 
 
 async def test_archive(client):
-    r = await client.get("/archive")
+    r = await client.get("/archive?feed=ux-tech")
     assert r.status_code == 200
     assert "Ketchup #1" in r.text
 
