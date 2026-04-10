@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.config import MediumFeedConfig, MediumSourceConfig
 
@@ -110,3 +110,65 @@ async def test_medium_fetcher_respects_max_items_per_feed():
         items = await fetcher.fetch(datetime(2026, 4, 1, tzinfo=UTC))
 
     assert len(items) == 2
+
+
+async def test_extract_clap_count_found():
+    from src.fetchers.medium import MediumFetcher
+    html = '...some page..."clapCount":387,"responseCount":5...'
+    assert MediumFetcher._extract_clap_count(html) == 387
+
+
+async def test_extract_clap_count_not_found():
+    from src.fetchers.medium import MediumFetcher
+    html = "<html><body>No claps here</body></html>"
+    assert MediumFetcher._extract_clap_count(html) is None
+
+
+async def test_medium_fetcher_enriches_claps():
+    from src.fetchers.medium import MediumFetcher
+    parsed = _parsed_feed(MEDIUM_RSS_XML)
+    config = MediumSourceConfig(
+        feeds=[MediumFeedConfig(url="https://uxdesign.cc/feed", name="UX Collective")],
+        fetch_claps=True,
+    )
+
+    mock_response = MagicMock()
+    mock_response.text = '"clapCount":160,"responseCount":5'
+
+    mock_client = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=None)
+    mock_client.get = AsyncMock(return_value=mock_response)
+
+    with patch("src.fetchers.medium.feedparser.parse", return_value=parsed), \
+         patch("src.fetchers.medium.httpx.AsyncClient", return_value=mock_client), \
+         patch("src.fetchers.medium.asyncio.sleep", new_callable=AsyncMock):
+        fetcher = MediumFetcher(config)
+        items = await fetcher.fetch(datetime(2026, 4, 1, tzinfo=UTC))
+
+    assert len(items) == 1
+    assert items[0].score == 160
+
+
+async def test_medium_fetcher_clap_failure_keeps_item():
+    """Item is kept with score=None when clap fetch fails."""
+    from src.fetchers.medium import MediumFetcher
+    parsed = _parsed_feed(MEDIUM_RSS_XML)
+    config = MediumSourceConfig(
+        feeds=[MediumFeedConfig(url="https://uxdesign.cc/feed", name="UX Collective")],
+        fetch_claps=True,
+    )
+
+    mock_client = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=None)
+    mock_client.get = AsyncMock(side_effect=Exception("connection refused"))
+
+    with patch("src.fetchers.medium.feedparser.parse", return_value=parsed), \
+         patch("src.fetchers.medium.httpx.AsyncClient", return_value=mock_client), \
+         patch("src.fetchers.medium.asyncio.sleep", new_callable=AsyncMock):
+        fetcher = MediumFetcher(config)
+        items = await fetcher.fetch(datetime(2026, 4, 1, tzinfo=UTC))
+
+    assert len(items) == 1
+    assert items[0].score is None
