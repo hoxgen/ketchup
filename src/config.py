@@ -56,10 +56,22 @@ class RSSSourceConfig(BaseModel):
     feeds: list[RSSFeedConfig] = []
 
 
+class MediumFeedConfig(BaseModel):
+    url: str
+    name: str
+
+
+class MediumSourceConfig(BaseModel):
+    feeds: list[MediumFeedConfig] = []
+    max_items_per_feed: int = 20
+    fetch_claps: bool = True
+
+
 class SourcesConfig(BaseModel):
     reddit: RedditSourceConfig = RedditSourceConfig()
     hackernews: Optional[HackerNewsSourceConfig] = None
     rss: RSSSourceConfig = RSSSourceConfig()
+    medium: Optional[MediumSourceConfig] = None
 
 
 class LLMConfig(BaseModel):

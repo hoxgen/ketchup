@@ -58,3 +58,21 @@ digests:
 def test_load_digest_configs_missing_file():
     with pytest.raises(FileNotFoundError):
         load_digest_configs(Path("/nonexistent/config.yaml"))
+
+
+def test_medium_source_config_parses():
+    from src.config import MediumSourceConfig, MediumFeedConfig
+    config = MediumSourceConfig(
+        feeds=[MediumFeedConfig(url="https://uxdesign.cc/feed", name="UX Collective")],
+        max_items_per_feed=15,
+        fetch_claps=False,
+    )
+    assert config.feeds[0].name == "UX Collective"
+    assert config.max_items_per_feed == 15
+    assert config.fetch_claps is False
+
+
+def test_sources_config_medium_optional():
+    from src.config import SourcesConfig
+    config = SourcesConfig()
+    assert config.medium is None
