@@ -43,9 +43,15 @@ class RedditSourceConfig(BaseModel):
     timeframe: str = "week"
 
 
+class HackerNewsSearchQuery(BaseModel):
+    query: str
+    min_points: int = 5
+
+
 class HackerNewsSourceConfig(BaseModel):
     min_points: int = 20
     hits_per_page: int = 100
+    searches: list[HackerNewsSearchQuery] = []
 
 
 class RSSFeedConfig(BaseModel):

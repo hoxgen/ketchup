@@ -43,6 +43,7 @@ async def run_digest_pipeline(
         fetcher = HackerNewsFetcher(
             min_points=digest_config.sources.hackernews.min_points,
             hits_per_page=digest_config.sources.hackernews.hits_per_page,
+            searches=digest_config.sources.hackernews.searches,
         )
         items = await fetcher.fetch(since)
         all_items.extend(items)

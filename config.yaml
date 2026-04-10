@@ -35,8 +35,15 @@ digests:
         fetch_limit: 50
         timeframe: "week"
       hackernews:
-        min_points: 30
+        min_points: 15            # triage handles relevance, threshold is just noise floor
         hits_per_page: 100
+        searches:
+          - { query: "figma", min_points: 5 }
+          - { query: "design tool", min_points: 5 }
+          - { query: "ux design", min_points: 5 }
+          - { query: "design system", min_points: 5 }
+          - { query: "accessibility", min_points: 8 }
+          - { query: "css", min_points: 10 }
       rss:
         feeds:
           - url: "https://www.nngroup.com/feed/rss/"            # Nielsen Norman — usability research
@@ -52,6 +59,8 @@ digests:
           - url: "https://bradfrost.com/feed/"                  # Brad Frost — design systems, design engineering
           - url: "https://chriscoyier.net/feed/"                # Chris Coyier — web, CSS, design/dev intersection
           - url: "https://uxdesign.cc/feed"                     # UX Collective (RSS mirror, no claps)
+          - url: "https://www.theverge.com/rss/design/index.xml" # The Verge Design — product announcements (Figma, Google etc.)
+          - url: "https://feeds.arstechnica.com/arstechnica/technology-lab" # Ars Technica — tech with design/UX angle
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
           - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
