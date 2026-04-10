@@ -5,13 +5,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from src.config import AppSettings, load_digest_configs
 from src.db.database import Database
+from src.models import DigestOutput
 from src.pipeline import run_digest_pipeline
+from src.publishing.epub_generator import epub_filename, generate_epub
 from src.scheduler import is_digest_due
 
 logger = logging.getLogger(__name__)
@@ -101,6 +103,47 @@ async def get_latest_digest(request: Request, digest_type: str):
             {"digests": [], "feeds": _feeds(), "active_feed": digest_type},
         )
     return await get_digest(request, digest_type, rows[0]["number"])
+
+
+def _epub_response(row: dict) -> Response:
+    content = json.loads(row["content"])
+    digest_output = DigestOutput(**content)
+    epub_bytes = generate_epub(
+        digest_type=row["digest_type"],
+        number=row["number"],
+        period_end=row["period_end"],
+        digest=digest_output,
+    )
+    filename = epub_filename(row["digest_type"], row["number"])
+    return Response(
+        content=epub_bytes,
+        media_type="application/epub+zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/{digest_type}/latest/epub")
+async def get_latest_epub(digest_type: str):
+    """Download latest digest as epub."""
+    rows = await db.execute_fetchall(
+        "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
+        (digest_type,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="No digests found")
+    return _epub_response(dict(rows[0]))
+
+
+@app.get("/{digest_type}/{number}/epub")
+async def get_digest_epub(digest_type: str, number: int):
+    """Download a specific digest as epub."""
+    rows = await db.execute_fetchall(
+        "SELECT * FROM digests WHERE digest_type = ? AND number = ?",
+        (digest_type, number),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Digest not found")
+    return _epub_response(dict(rows[0]))
 
 
 @app.get("/{digest_type}/{number}", response_class=HTMLResponse)
