@@ -5,6 +5,7 @@ from src.config import AppSettings, DigestConfig
 from src.db.database import Database
 from src.fetchers.hackernews import HackerNewsFetcher
 from src.fetchers.medium import MediumFetcher
+from src.fetchers.perplexity import PerplexityFetcher
 from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.models import RawItem
@@ -55,6 +56,16 @@ async def run_digest_pipeline(
 
     if digest_config.sources.medium is not None and digest_config.sources.medium.feeds:
         fetcher = MediumFetcher(config=digest_config.sources.medium)
+        items = await fetcher.fetch(since)
+        all_items.extend(items)
+
+    if digest_config.sources.perplexity is not None and digest_config.sources.perplexity.queries:
+        fetcher = PerplexityFetcher(
+            api_key=settings.perplexity_api_key,
+            queries=digest_config.sources.perplexity.queries,
+            model=digest_config.sources.perplexity.model,
+            max_items_per_query=digest_config.sources.perplexity.max_items_per_query,
+        )
         items = await fetcher.fetch(since)
         all_items.extend(items)
 

@@ -66,6 +66,14 @@ digests:
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
           - url: "http://localhost:1200/twitter/user/brad_frost" # Brad Frost — design systems
           - url: "http://localhost:1200/twitter/user/danmall"   # Dan Mall — design systems
+      perplexity:
+        model: sonar
+        max_items_per_query: 8
+        queries:
+          - "Figma new features and product announcements this week"
+          - "UX design tools releases and updates this week"
+          - "AI tools for designers and design workflows this week"
+          - "Web design CSS browser announcements this week"
       medium:
         feeds:
           - url: "https://uxdesign.cc/feed"

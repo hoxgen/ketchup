@@ -13,6 +13,8 @@ class AppSettings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     llm_api_key: str = ""
 
+    perplexity_api_key: str = ""
+
     reddit_user_agent: str = "ketchup/0.1"
 
     telegram_bot_token: str = ""
@@ -73,11 +75,18 @@ class MediumSourceConfig(BaseModel):
     fetch_claps: bool = True
 
 
+class PerplexitySourceConfig(BaseModel):
+    queries: list[str] = []
+    model: str = "sonar"
+    max_items_per_query: int = 8
+
+
 class SourcesConfig(BaseModel):
     reddit: RedditSourceConfig = RedditSourceConfig()
     hackernews: Optional[HackerNewsSourceConfig] = None
     rss: RSSSourceConfig = RSSSourceConfig()
     medium: Optional[MediumSourceConfig] = None
+    perplexity: Optional[PerplexitySourceConfig] = None
 
 
 class LLMConfig(BaseModel):
