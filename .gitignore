@@ -36,5 +36,8 @@ logs/
 # Claude Code
 .claude/
 
+# Git worktrees
+.worktrees/
+
 # Docker
 docker-compose.override.yml
