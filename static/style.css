@@ -299,6 +299,8 @@ p {
   border-color: var(--color-rss-border);
 }
 
+.source-medium { background: #02b875; color: #fff; }
+
 /* --- Item Summary & Why ------------------------------------ */
 
 .item-summary {
