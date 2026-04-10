@@ -10,6 +10,7 @@ from src.fetchers.rss import RSSFetcher
 from src.models import RawItem
 from src.processing.aggregator import aggregate
 from src.processing.synthesizer import synthesize
+from src.processing.triage import triage_items
 from src.publishing.html_generator import generate_static_html
 
 logger = logging.getLogger(__name__)
@@ -63,8 +64,23 @@ async def run_digest_pipeline(
     # 2. Aggregate and deduplicate
     aggregated = await aggregate(all_items, db)
 
-    # 3. Synthesize with LLM
-    items_for_llm = aggregated[: digest_config.max_items * 4]  # Give LLM ~4x items to choose from
+    # 3. Triage — score relevance across ALL sources, then cap for synthesis
+    # Pass all aggregated items so RSS/Medium (score=None) compete on relevance, not community score
+    if digest_config.llm.triage_prompt_file:
+        items_for_llm = await triage_items(
+            items=aggregated,
+            prompt_file=digest_config.llm.triage_prompt_file,
+            api_key=settings.llm_api_key,
+            model=settings.llm_model,
+            min_relevance=digest_config.llm.triage_min_relevance,
+            min_pass=digest_config.llm.triage_min_pass,
+        )
+        # Cap at 4x max_items for synthesis
+        items_for_llm = items_for_llm[: digest_config.max_items * 4]
+    else:
+        items_for_llm = aggregated[: digest_config.max_items * 4]
+
+    # 4. Synthesize with LLM
     digest_output = await synthesize(
         items=items_for_llm,
         system_prompt_file=digest_config.llm.system_prompt_file,
@@ -72,14 +88,14 @@ async def run_digest_pipeline(
         model=settings.llm_model,
     )
 
-    # 4. Determine next digest number
+    # 5. Determine next digest number
     rows = await db.execute_fetchall(
         "SELECT COALESCE(MAX(number), 0) as max_num FROM digests WHERE digest_type = ?",
         (digest_id,),
     )
     next_number = rows[0]["max_num"] + 1
 
-    # 5. Store digest to DB
+    # 6. Store digest to DB
     now = datetime.now(UTC)
     await db.execute(
         """INSERT INTO digests (digest_type, number, period_start, period_end, intro, content,
@@ -100,7 +116,7 @@ async def run_digest_pipeline(
         ),
     )
 
-    # 6. Generate static HTML
+    # 7. Generate static HTML
     digest_row = {
         "digest_type": digest_id,
         "number": next_number,

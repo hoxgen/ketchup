@@ -62,3 +62,6 @@ digests:
         fetch_claps: false                                      # Medium blocks scraping
     llm:
       system_prompt_file: "prompts/design.md"
+      triage_prompt_file: "prompts/triage_design.md"
+      triage_min_relevance: 3
+      triage_min_pass: 20
