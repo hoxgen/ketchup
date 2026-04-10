@@ -207,6 +207,47 @@ async def alt_index(request: Request):
     )
 
 
+@app.get("/debug/items", response_class=HTMLResponse)
+async def debug_items(request: Request, days: int = 7, source: str | None = None):
+    """Hidden debug page — all fetched items with scores and source metadata."""
+    query = """
+        SELECT id, url, title, score, comment_count, author,
+               published_at, fetched_at, snippet, metadata
+        FROM items
+        WHERE fetched_at >= datetime('now', ? || ' days')
+        ORDER BY score DESC NULLS LAST, fetched_at DESC
+    """
+    rows = await db.execute_fetchall(query, (f"-{days}",))
+
+    items = []
+    for row in rows:
+        item = dict(row)
+        meta = json.loads(item.get("metadata") or "{}")
+        sources = meta.get("sources", [])
+        source_type = sources[0].get("source_type", "") if sources else ""
+        source_name = sources[0].get("source_name", "") if sources else ""
+        item["source_type"] = source_type
+        item["source_name"] = source_name
+        items.append(item)
+
+    if source:
+        items = [i for i in items if i["source_type"] == source]
+
+    source_types = sorted({i["source_type"] for i in items if i["source_type"]})
+
+    return templates.TemplateResponse(
+        request,
+        "debug_items.html",
+        {
+            "items": items,
+            "days": days,
+            "source_filter": source,
+            "source_types": source_types,
+            "total": len(items),
+        },
+    )
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
