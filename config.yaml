@@ -51,5 +51,19 @@ digests:
           - url: "http://localhost:1200/twitter/user/jmspool"      # Jared Spool — UX research
           - url: "http://localhost:1200/twitter/user/brad_frost"   # Brad Frost — design systems
           - url: "http://localhost:1200/twitter/user/danmall"      # Dan Mall — design systems
+      medium:
+        feeds:
+          - url: "https://uxdesign.cc/feed"
+            name: "UX Collective"
+          - url: "https://uxplanet.org/feed"
+            name: "UX Planet"
+          - url: "https://bootcamp.uxdesign.cc/feed"
+            name: "Bootcamp"
+          - url: "https://medium.com/feed/tag/ux-design"
+            name: "Medium: ux-design"
+          - url: "https://medium.com/feed/tag/artificial-intelligence"
+            name: "Medium: AI"
+        max_items_per_feed: 20
+        fetch_claps: true
     llm:
       system_prompt_file: "prompts/design.md"

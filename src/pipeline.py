@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from src.config import AppSettings, DigestConfig
 from src.db.database import Database
 from src.fetchers.hackernews import HackerNewsFetcher
+from src.fetchers.medium import MediumFetcher
 from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.models import RawItem
@@ -47,6 +48,11 @@ async def run_digest_pipeline(
 
     if digest_config.sources.rss.feeds:
         fetcher = RSSFetcher(feeds=digest_config.sources.rss.feeds)
+        items = await fetcher.fetch(since)
+        all_items.extend(items)
+
+    if digest_config.sources.medium is not None and digest_config.sources.medium.feeds:
+        fetcher = MediumFetcher(config=digest_config.sources.medium)
         items = await fetcher.fetch(since)
         all_items.extend(items)
 
