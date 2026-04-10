@@ -1,29 +1,29 @@
 digests:
-  tech:
-    name: "Tech"
-    language: en
-    schedule: "weekly:sunday:20:00"
-    max_items: 12
-    sources:
-      reddit:
-        subreddits:
-          - { name: "r/webdev", min_score: 10 }
-          - { name: "r/javascript", min_score: 15 }
-          - { name: "r/LocalLLaMA", min_score: 10 }
-          - { name: "r/MachineLearning", min_score: 10 }
-        fetch_limit: 50
-        timeframe: "week"
-      hackernews:
-        min_points: 20
-        hits_per_page: 100
-      rss:
-        feeds:
-          - url: "https://simonwillison.net/atom/everything/"
-    llm:
-      system_prompt_file: "prompts/tech.md"
+  # tech:                           # post-MVP: broader dev/engineering digest
+  #   name: "Tech"
+  #   language: en
+  #   schedule: "weekly:sunday:20:00"
+  #   max_items: 12
+  #   sources:
+  #     reddit:
+  #       subreddits:
+  #         - { name: "r/webdev", min_score: 10 }
+  #         - { name: "r/javascript", min_score: 15 }
+  #         - { name: "r/LocalLLaMA", min_score: 10 }
+  #         - { name: "r/MachineLearning", min_score: 10 }
+  #       fetch_limit: 50
+  #       timeframe: "week"
+  #     hackernews:
+  #       min_points: 20
+  #       hits_per_page: 100
+  #     rss:
+  #       feeds:
+  #         - url: "https://simonwillison.net/atom/everything/"
+  #   llm:
+  #     system_prompt_file: "prompts/tech.md"
 
   design:
-    name: "Design"
+    name: "UX & AI Weekly"
     language: en
     schedule: "weekly:sunday:20:00"
     max_items: 12
@@ -31,38 +31,32 @@ digests:
       reddit:
         subreddits:
           - { name: "r/userexperience", min_score: 10 }
-          - { name: "r/UI_Design", min_score: 10 }
-          - { name: "r/web_design", min_score: 10 }
-          - { name: "r/graphic_design", min_score: 10 }
+          - { name: "r/MachineLearning", min_score: 25 }  # AI context for designers
         fetch_limit: 50
         timeframe: "week"
+      hackernews:
+        min_points: 30
+        hits_per_page: 100
       rss:
         feeds:
-          - url: "https://css-tricks.com/feed/"
-          - url: "https://alistapart.com/main/feed/"
-          - url: "https://www.smashingmagazine.com/feed/"
-          - url: "https://heydesigner.com/feed/"
-          - url: "https://www.nngroup.com/feed/rss/"
-          - url: "https://tympanus.net/codrops/feed/"
-          - url: "https://sidebar.io/feed.xml"
+          - url: "https://www.nngroup.com/feed/rss/"            # Nielsen Norman — usability research
+          - url: "https://alistapart.com/main/feed/"            # A List Apart — web/UX writing
+          - url: "https://www.smashingmagazine.com/feed/"       # Smashing — design + dev
+          - url: "https://css-tricks.com/feed/"                 # CSS Tricks — UI tech
+          - url: "https://tympanus.net/codrops/feed/"           # Codrops — creative UI
+          - url: "https://sidebar.io/feed.xml"                  # Sidebar — curated design links
+          - url: "https://simonwillison.net/atom/everything/"   # Simon Willison — AI/tech (high quality)
+          - url: "https://heydesigner.com/feed/"                # HeyDesigner — design news
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
-          - url: "http://localhost:1200/twitter/user/lukew"        # Luke Wroblewski — UX/product design
-          - url: "http://localhost:1200/twitter/user/jmspool"      # Jared Spool — UX research
-          - url: "http://localhost:1200/twitter/user/brad_frost"   # Brad Frost — design systems
-          - url: "http://localhost:1200/twitter/user/danmall"      # Dan Mall — design systems
+          - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
+          - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
+          - url: "http://localhost:1200/twitter/user/brad_frost" # Brad Frost — design systems
+          - url: "http://localhost:1200/twitter/user/danmall"   # Dan Mall — design systems
       medium:
         feeds:
           - url: "https://uxdesign.cc/feed"
-            name: "UX Collective"
-          - url: "https://uxplanet.org/feed"
-            name: "UX Planet"
-          - url: "https://bootcamp.uxdesign.cc/feed"
-            name: "Bootcamp"
-          - url: "https://medium.com/feed/tag/ux-design"
-            name: "Medium: ux-design"
-          - url: "https://medium.com/feed/tag/artificial-intelligence"
-            name: "Medium: AI"
-        max_items_per_feed: 20
-        fetch_claps: true
+            name: "UX Collective"                               # editorial, curated team
+        max_items_per_feed: 15
+        fetch_claps: false                                      # Medium blocks scraping
     llm:
       system_prompt_file: "prompts/design.md"
