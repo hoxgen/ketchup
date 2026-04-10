@@ -90,6 +90,7 @@ class MediumFetcher(BaseFetcher):
 
     @staticmethod
     def _parse_date(entry) -> datetime | None:
+        """Extract publication date from a feedparser entry."""
         if hasattr(entry, "published_parsed") and entry.published_parsed:
             return datetime.fromtimestamp(calendar.timegm(entry.published_parsed), tz=UTC)
         if hasattr(entry, "updated_parsed") and entry.updated_parsed:
