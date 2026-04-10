@@ -49,6 +49,9 @@ digests:
           - url: "https://heydesigner.com/feed/"                # HeyDesigner — design news
           - url: "https://uxmag.com/feed"                       # UX Magazine — articles
           - url: "https://www.densediscovery.com/feed/"         # Dense Discovery — curated weekly
+          - url: "https://bradfrost.com/feed/"                  # Brad Frost — design systems, design engineering
+          - url: "https://chriscoyier.net/feed/"                # Chris Coyier — web, CSS, design/dev intersection
+          - url: "https://uxdesign.cc/feed"                     # UX Collective (RSS mirror, no claps)
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
           - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
@@ -63,5 +66,5 @@ digests:
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
-      triage_min_relevance: 3
-      triage_min_pass: 20
+      triage_min_relevance: 2
+      triage_min_pass: 25
