@@ -47,6 +47,8 @@ digests:
           - url: "https://sidebar.io/feed.xml"                  # Sidebar — curated design links
           - url: "https://simonwillison.net/atom/everything/"   # Simon Willison — AI/tech (high quality)
           - url: "https://heydesigner.com/feed/"                # HeyDesigner — design news
+          - url: "https://uxmag.com/feed"                       # UX Magazine — articles
+          - url: "https://www.densediscovery.com/feed/"         # Dense Discovery — curated weekly
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
           - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
