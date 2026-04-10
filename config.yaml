@@ -42,7 +42,6 @@ digests:
           - url: "https://alistapart.com/main/feed/"
           - url: "https://www.smashingmagazine.com/feed/"
           - url: "https://heydesigner.com/feed/"
-          - url: "https://uxdesign.cc/feed"
           - url: "https://www.nngroup.com/feed/rss/"
           - url: "https://tympanus.net/codrops/feed/"
           - url: "https://sidebar.io/feed.xml"
