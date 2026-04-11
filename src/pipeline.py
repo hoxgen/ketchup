@@ -68,11 +68,12 @@ async def run_digest_pipeline(
     # 3. Triage — score relevance across ALL sources, then cap for synthesis
     # Pass all aggregated items so RSS/Medium (score=None) compete on relevance, not community score
     if digest_config.llm.triage_prompt_file:
+        triage_model = digest_config.llm.triage_model or settings.llm_model
         items_for_llm = await triage_items(
             items=aggregated,
             prompt_file=digest_config.llm.triage_prompt_file,
             api_key=settings.llm_api_key,
-            model=settings.llm_model,
+            model=triage_model,
             min_relevance=digest_config.llm.triage_min_relevance,
             min_pass=digest_config.llm.triage_min_pass,
         )

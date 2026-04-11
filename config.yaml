@@ -80,5 +80,6 @@ digests:
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
+      triage_model: gpt-4o-mini    # cheap model is fine for 1-5 scoring
       triage_min_relevance: 2
       triage_min_pass: 25

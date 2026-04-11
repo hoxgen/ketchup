@@ -83,6 +83,7 @@ class SourcesConfig(BaseModel):
 class LLMConfig(BaseModel):
     system_prompt_file: str
     triage_prompt_file: Optional[str] = None
+    triage_model: Optional[str] = None   # overrides AppSettings.llm_model for triage only
     triage_min_relevance: int = 3
     triage_min_pass: int = 20
 
