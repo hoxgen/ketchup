@@ -62,9 +62,10 @@ digests:
           - url: "https://www.theverge.com/rss/design/index.xml" # The Verge Design — product announcements (Figma, Google etc.)
           - url: "https://feeds.arstechnica.com/arstechnica/technology-lab" # Ars Technica — tech with design/UX angle
           # Google News search feeds — free, no API key, catches product announcements
-          - url: "https://news.google.com/rss/search?q=figma+announcement+OR+figma+release&hl=en-US&gl=US&ceid=US:en"
-          - url: "https://news.google.com/rss/search?q=UX+design+tools+AI+designer&hl=en-US&gl=US&ceid=US:en"
-          - url: "https://news.google.com/rss/search?q=design+system+web+accessibility&hl=en-US&gl=US&ceid=US:en"
+          - url: "https://news.google.com/rss/search?q=figma+weave+OR+figma+make+OR+figma+AI&hl=en-US&gl=US&ceid=US:en"
+          - url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en"
+          - url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en"
+          - url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en"
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
           - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
