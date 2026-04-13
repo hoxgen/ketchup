@@ -88,6 +88,59 @@ Aktivní od ~2 000 odběratelů, realisticky $50–150/měsíc jako supplement.
 
 ---
 
+## Možnost 4 — Vícejazyčné překlady (diferenciátor pro B2B i newsletter)
+
+**Hypotéza:** Odborníci obvykle anglicky umí, ale rychlé skenování digestu je pohodlnější v mateřském jazyce. Newsletter v češtině, němčině nebo polštině má výrazně méně přímé konkurence než anglický ekvivalent.
+
+### Proč to dává smysl
+
+- **Zero competition:** Anglický design/UX newsletter je přeplněný trh. Czech „UX a AI týdně" nebo German „KI-Tools für Designer" nemá prakticky žádnou přímou konkurenci.
+- **Kognitivní komfort:** I silní čtenáři angličtiny skenují 30–40 % rychleji v mateřském jazyce (reading-eye fixation studies). Pro executive briefing, kde čas = peníze, je to reálný argument.
+- **B2B multiplier:** Firma v Praze, Berlíně nebo Varšavě zaplatí víc za digest šitý pro jejich tým — jazyk je součástí personalizace, stejně jako výběr témat.
+- **LLM translation quality:** GPT-4.1 / Claude 3.5 překládají obchodní/technický text do češtiny, němčiny, polštiny na úrovni, kde editorial korektura trvá 5–10 minut/vydání, ne hodiny.
+
+### Implementace (technická triviálnost)
+
+Ketchup již má `language` pole v `DigestConfig`. Aktuálně nevyužité — synthesis prompt má v sobě `Output language: English`. Přidání jazykové podpory:
+
+```yaml
+digests:
+  design-cs:
+    name: "UX & AI Týdně"
+    language: cs          # already in DigestConfig
+    sources: ...          # same as design
+    llm:
+      system_prompt_file: "prompts/design-cs.md"   # cs version of prompt
+```
+
+LLM prompt v `design-cs.md` — jednoduché: stejná instrukce jako `design.md`, jen `Output language: Czech`. Nebo universal approach: `Output language: {{language}}` jako proměnná v systémovém promptu.
+
+**Celková práce:** 2–4 hodiny na prototyp. Jeden nový config + přeložený prompt. Existující pipeline, DB, web — vše funkční bez změn.
+
+### Tržní příležitosti
+
+| Jazyk | Velikost trhu | Poznámka |
+|---|---|---|
+| **Čeština** | CZ+SK ~12M | Nejmenší, ale nulová konkurence. Osobní výhoda (native speaker). |
+| **Němčina** | DACH ~100M | Silný B2B trh, vysoká WTP, design/tech komunita velká. |
+| **Polština** | PL ~38M | Rychle rostoucí tech scéna, málo lokálního tech obsahu. |
+| **Španělština** | LatAm+ES 500M+ | Obrovský trh, ale vzdálenější pro cold outreach z CZ. |
+| **Francouzština** | FR+BE+CA | Silná design scéna, Figma/UX komunita aktivní. |
+
+### Monetizační aplikace
+
+1. **Newsletter diferenciátor:** „UX brief in Czech" — organický growth přes lokální LinkedIn/Twitter/Slack komunity designérů. Méně odběratelů pro sponzory, ale vyšší CPM (lokální specifičnost = prémiový targeting).
+2. **B2B white-label v lokálním jazyce:** Design agentura v Berlíně dostane digest na míru v němčině — tenhle argument je silnější než „máme AI synthesis" (to umí každý), protože lokalizace je viditelná okamžitě.
+3. **Reseller model:** Partner (CZ/DE/PL agentura) distribuuje digest svým klientům, platí Ketchup $99–199/měsíc za white-label + překlad. Nula práce na delivery.
+
+### Doporučení
+
+**Fáze 1:** Spustit `design-cs` digest pro CZ/SK trh jako free newsletter (testování pipeline + trhu).
+**Fáze 2:** Pokud dorazí B2B zájem z DACH (přes LinkedIn cold outreach), mít německý prototyp připravený do 48 hodin.
+**Fáze 3:** Jazyky jako upsell pro B2B klienty — „chcete digest i v němčině pro váš berlínský tým?" za příplatek $50–100/měsíc/jazyk.
+
+---
+
 ## Co je klíčový technický enabler
 
 Multi-digest architektura (každý digest = vlastní config + prompt + zdroje) je přesně to, co B2B/white-label potřebuje. Je už v Ketchup implementovaná. Chybí:
@@ -95,3 +148,4 @@ Multi-digest architektura (každý digest = vlastní config + prompt + zdroje) j
 1. **Admin panel** — přidat/editovat digest bez CLI
 2. **Custom branding** — logo, barvy, název per klient
 3. **Delivery** — email export (nyní jen web + epub); Beehiiv/Substack API nebo vlastní SMTP
+4. **Jazyková podpora** — aktivace `language` pole v DigestConfig, systémový prompt jako Jinja template s `{{language}}` proměnnou

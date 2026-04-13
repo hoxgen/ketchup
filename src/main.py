@@ -55,6 +55,10 @@ templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
+from src.publishing.html_generator import _urlhost
+templates.env.filters["urlhost"] = _urlhost
+
+
 def _feeds() -> list[dict]:
     """Return list of {id, name} for all configured digests."""
     return [{"id": k, "name": v.name} for k, v in digest_configs.items()]

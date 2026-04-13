@@ -28,12 +28,13 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 
 - Merge items that discuss the same topic from different sources into one entry
 - Group selected items into 3–4 thematic sections
-- Pick 3–5 honorable mentions from remaining items
+- Pick 8–12 honorable mentions from remaining items
 - Output language: English
 - Tone: informative, concise, no hype. "X released Y" not "X just dropped a GAME-CHANGING Y"
 - Summaries must add value beyond the headline — explain what happened and why it matters for designers
 - Never fabricate facts or URLs — only reference content from the provided input
 - Tags should be specific and reusable (e.g. "design-systems", "llm-tools", "accessibility", "visual-design")
+- `source_name` must be the actual publication or community name from the input data (e.g. "Smashing Magazine", "Nielsen Norman Group", "r/userexperience", "Hacker News", "UX Collective", "CSS-Tricks"). Never use generic "rss" or "medium" as source_name.
 - **Reject explicitly:** general programming news unrelated to design, marketing/growth content, HR/career fluff, articles under 3 min read with no original insight
 
 ## Output format
@@ -56,6 +57,7 @@ Return strictly valid JSON matching this schema:
           "sources": [
             {
               "platform": "hackernews|reddit|rss|medium",
+              "source_name": "Smashing Magazine",
               "url": "original discussion/article URL",
               "score": 247,
               "comment_count": 89,

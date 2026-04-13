@@ -32,7 +32,7 @@
             {% for mention in digest.content.honorable_mentions %}
             <li>
                 <a href="{{ mention.url }}" target="_blank" rel="noopener">{{ mention.headline }}</a>
-                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.platform | capitalize }}</a>
+                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.platform | urlhost if mention.platform.startswith('http') else mention.platform | capitalize }}</a>
             </li>
             {% endfor %}
         </ul>

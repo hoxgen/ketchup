@@ -46,26 +46,26 @@ digests:
           - { query: "css", min_points: 10 }
       rss:
         feeds:
-          - url: "https://www.nngroup.com/feed/rss/"            # Nielsen Norman — usability research
-          - url: "https://alistapart.com/main/feed/"            # A List Apart — web/UX writing
-          - url: "https://www.smashingmagazine.com/feed/"       # Smashing — design + dev
-          - url: "https://css-tricks.com/feed/"                 # CSS Tricks — UI tech
-          - url: "https://tympanus.net/codrops/feed/"           # Codrops — creative UI
-          - url: "https://sidebar.io/feed.xml"                  # Sidebar — curated design links
-          - url: "https://simonwillison.net/atom/everything/"   # Simon Willison — AI/tech (high quality)
-          - url: "https://heydesigner.com/feed/"                # HeyDesigner — design news
-          - url: "https://uxmag.com/feed"                       # UX Magazine — articles
-          - url: "https://www.densediscovery.com/feed/"         # Dense Discovery — curated weekly
-          - url: "https://bradfrost.com/feed/"                  # Brad Frost — design systems, design engineering
-          - url: "https://chriscoyier.net/feed/"                # Chris Coyier — web, CSS, design/dev intersection
-          - url: "https://uxdesign.cc/feed"                     # UX Collective (RSS mirror, no claps)
-          - url: "https://www.theverge.com/rss/design/index.xml" # The Verge Design — product announcements (Figma, Google etc.)
-          - url: "https://feeds.arstechnica.com/arstechnica/technology-lab" # Ars Technica — tech with design/UX angle
+          - { url: "https://www.nngroup.com/feed/rss/",            name: "Nielsen Norman Group" }
+          - { url: "https://alistapart.com/main/feed/",           name: "A List Apart" }
+          - { url: "https://www.smashingmagazine.com/feed/",      name: "Smashing Magazine" }
+          - { url: "https://css-tricks.com/feed/",                name: "CSS-Tricks" }
+          - { url: "https://tympanus.net/codrops/feed/",          name: "Codrops" }
+          - { url: "https://sidebar.io/feed.xml",                 name: "Sidebar" }
+          - { url: "https://simonwillison.net/atom/everything/",  name: "Simon Willison" }
+          - { url: "https://heydesigner.com/feed/",               name: "HeyDesigner" }
+          - { url: "https://uxmag.com/feed",                      name: "UX Magazine" }
+          - { url: "https://www.densediscovery.com/feed/",        name: "Dense Discovery" }
+          - { url: "https://bradfrost.com/feed/",                 name: "Brad Frost" }
+          - { url: "https://chriscoyier.net/feed/",               name: "Chris Coyier" }
+          - { url: "https://uxdesign.cc/feed",                    name: "UX Collective" }
+          - { url: "https://www.theverge.com/rss/design/index.xml", name: "The Verge" }
+          - { url: "https://feeds.arstechnica.com/arstechnica/technology-lab", name: "Ars Technica" }
           # Google News search feeds — free, no API key, catches product announcements
-          - url: "https://news.google.com/rss/search?q=figma+weave+OR+figma+make+OR+figma+AI&hl=en-US&gl=US&ceid=US:en"
-          - url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en"
-          - url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en"
-          - url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en"
+          - { url: "https://news.google.com/rss/search?q=figma+weave+OR+figma+make+OR+figma+AI&hl=en-US&gl=US&ceid=US:en", name: "Google News: Figma" }
+          - { url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en", name: "Google News: Vibe Design" }
+          - { url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en", name: "Google News: UX Tools" }
+          - { url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en", name: "Google News: Accessibility" }
           # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
           - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
           - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research

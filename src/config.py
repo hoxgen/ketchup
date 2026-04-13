@@ -56,6 +56,7 @@ class HackerNewsSourceConfig(BaseModel):
 
 class RSSFeedConfig(BaseModel):
     url: str
+    name: str | None = None  # override feed title (useful for verbose RSS feed names)
 
 
 class RSSSourceConfig(BaseModel):

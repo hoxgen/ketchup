@@ -1,10 +1,19 @@
 import json
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader
 
 logger = logging.getLogger(__name__)
+
+
+def _urlhost(url: str) -> str:
+    try:
+        host = urlparse(url).netloc
+        return host.removeprefix("www.") or url
+    except Exception:
+        return url
 
 
 def generate_static_html(digest_row: dict, output_dir: Path) -> Path:
@@ -18,6 +27,7 @@ def generate_static_html(digest_row: dict, output_dir: Path) -> Path:
         Path to the generated HTML file
     """
     env = Environment(loader=FileSystemLoader("templates"))
+    env.filters["urlhost"] = _urlhost
     template = env.get_template("digest.html")
 
     # Ensure content is parsed

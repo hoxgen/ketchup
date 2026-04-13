@@ -21,7 +21,8 @@ class RawItem:
 
 
 class DigestSource(BaseModel):
-    platform: str  # "hackernews" | "reddit" | "rss"
+    platform: str  # "hackernews" | "reddit" | "rss" | "medium"
+    source_name: str | None = None  # e.g. "Smashing Magazine", "r/userexperience", "Hacker News"
     url: str
     score: int | None = None
     comment_count: int | None = None

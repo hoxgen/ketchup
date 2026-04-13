@@ -34,7 +34,7 @@ class RSSFetcher(BaseFetcher):
             )
             return []
 
-        feed_title = getattr(feed.feed, "title", feed_config.url)
+        feed_title = feed_config.name or getattr(feed.feed, "title", feed_config.url)
         items: list[RawItem] = []
 
         for entry in feed.entries:
