@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from src.config import AppSettings, load_digest_configs
 
@@ -124,5 +125,5 @@ def test_load_digest_configs_rejects_invalid_window_days(tmp_path):
 window_days: 0
 digests: {}
 """)
-    with pytest.raises(Exception):  # pydantic ValidationError
+    with pytest.raises(ValidationError):
         load_digest_configs(config_file)
