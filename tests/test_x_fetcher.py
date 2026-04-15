@@ -126,3 +126,56 @@ async def test_x_fetcher_search_returns_raw_items(tmp_cache_dir):
     call_url = str(search_call.request.url)
     assert 'min_faves%3A10' in call_url or "min_faves:10" in call_url
     assert "lang%3Aen" in call_url or "lang:en" in call_url
+
+
+@respx.mock
+async def test_x_fetcher_401_returns_empty(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={
+            "data": [{"id": "111", "username": "lukew", "name": "X"}]
+        })
+    )
+    respx.get("https://api.twitter.com/2/users/111/tweets").mock(
+        return_value=httpx.Response(401, json={"error": "unauthorized"})
+    )
+    cfg = XSourceConfig(enabled=True, handles=["lukew"], searches=[],
+                        sleep_seconds_between_calls=0)
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert items == []
+
+
+@respx.mock
+async def test_x_fetcher_one_failing_handle_does_not_abort(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={"data": [
+            {"id": "111", "username": "a", "name": "A"},
+            {"id": "222", "username": "b", "name": "B"},
+        ]})
+    )
+    respx.get("https://api.twitter.com/2/users/111/tweets").mock(
+        return_value=httpx.Response(429, json={"error": "rate limited"})
+    )
+    respx.get("https://api.twitter.com/2/users/222/tweets").mock(
+        return_value=httpx.Response(200, json={"data": [_tweet("X1", "ok", author_id="222")]})
+    )
+    cfg = XSourceConfig(enabled=True, handles=["a", "b"], searches=[],
+                        sleep_seconds_between_calls=0)
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert len(items) == 1
+    assert items[0].source_name == "@b"
+
+
+async def test_x_fetcher_disabled_returns_empty(tmp_cache_dir):
+    cfg = XSourceConfig(enabled=False, handles=["lukew"])
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert items == []
+
+
+async def test_x_fetcher_missing_token_returns_empty(tmp_cache_dir):
+    cfg = XSourceConfig(enabled=True, handles=["lukew"])
+    fetcher = XFetcher(cfg, bearer_token="", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert items == []
