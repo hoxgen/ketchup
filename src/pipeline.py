@@ -59,6 +59,16 @@ async def run_digest_pipeline(
         items = await fetcher.fetch(since)
         all_items.extend(items)
 
+    if digest_config.sources.x is not None and digest_config.sources.x.enabled:
+        from src.fetchers.x import XFetcher
+        fetcher = XFetcher(
+            config=digest_config.sources.x,
+            bearer_token=settings.x_api_bearer_token,
+            window_days=window_days,
+        )
+        items = await fetcher.fetch(since)
+        all_items.extend(items)
+
     if not all_items:
         logger.warning("No items fetched for '%s', aborting pipeline", digest_id)
         return

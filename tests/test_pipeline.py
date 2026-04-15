@@ -11,6 +11,7 @@ from src.config import (
     RSSSourceConfig,
     SourcesConfig,
     SubredditConfig,
+    XSourceConfig,
 )
 from src.db.database import Database
 from src.models import (
@@ -171,6 +172,43 @@ async def test_pipeline_increments_digest_number(
         "SELECT number FROM digests WHERE digest_type = 'test-digest' ORDER BY number"
     )
     assert [r["number"] for r in rows] == [1, 2]
+
+
+async def test_pipeline_invokes_x_fetcher_when_enabled(
+    app_settings, db, mock_digest_output, tmp_path
+):
+    cfg = DigestConfig(
+        name="X Test",
+        language="en",
+        schedule="weekly:sunday:20:00",
+        max_items=10,
+        sources=SourcesConfig(
+            reddit=RedditSourceConfig(subreddits=[]),
+            rss=RSSSourceConfig(feeds=[]),
+            x=XSourceConfig(enabled=True, handles=["lukew"], searches=[]),
+        ),
+        llm=LLMConfig(system_prompt_file="prompts/ux-tech.md"),
+    )
+    mock_items = [
+        RawItem(
+            source_type="x",
+            source_name="@lukew",
+            external_id="T1",
+            url="https://x.com/lukew/status/T1",
+            title="hi",
+            score=10,
+            author="@lukew",
+        )
+    ]
+    with (
+        patch("src.fetchers.x.XFetcher") as mock_x,
+        patch("src.pipeline.synthesize", new_callable=AsyncMock, return_value=mock_digest_output),
+        patch("src.pipeline.generate_static_html", return_value=tmp_path / "out.html"),
+    ):
+        mock_x.return_value.fetch = AsyncMock(return_value=mock_items)
+        await run_digest_pipeline("x-test", cfg, app_settings, db, window_days=7)
+
+    mock_x.return_value.fetch.assert_awaited_once()
 
 
 async def test_pipeline_aborts_on_no_items(digest_config, app_settings, db):
