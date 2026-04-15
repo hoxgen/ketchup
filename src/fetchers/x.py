@@ -54,11 +54,75 @@ class UserIDCache:
         self.path.write_text(json.dumps(self._ids, indent=2))
 
 
+def _tweet_to_raw_item(
+    tweet: dict,
+    handle: str,
+    author_name: str,
+    source_name: str | None = None,
+) -> RawItem:
+    metrics = tweet.get("public_metrics", {})
+    text = tweet.get("text", "")
+    return RawItem(
+        source_type="x",
+        source_name=source_name or f"@{handle}",
+        external_id=tweet["id"],
+        url=f"https://x.com/{handle}/status/{tweet['id']}",
+        title=text[:120],
+        score=metrics.get("like_count", 0),
+        comment_count=metrics.get("reply_count", 0),
+        author=f"@{handle}",
+        published_at=datetime.strptime(
+            tweet["created_at"], "%Y-%m-%dT%H:%M:%S.%fZ"
+        ).replace(tzinfo=UTC),
+        snippet=text,
+        metadata={
+            "tweet_id": tweet["id"],
+            "author_handle": handle,
+            "author_name": author_name,
+            "retweet_count": metrics.get("retweet_count", 0),
+            "quote_count": metrics.get("quote_count", 0),
+            "bookmark_count": metrics.get("bookmark_count", 0),
+            "impression_count": metrics.get("impression_count", 0),
+        },
+    )
+
+
 class XFetcher(BaseFetcher):
     def __init__(self, config: XSourceConfig, bearer_token: str, window_days: int = 7):
         self.config = config
         self.bearer_token = bearer_token
         self.window_days = window_days
+
+    async def _fetch_timeline(
+        self,
+        client: httpx.AsyncClient,
+        handle: str,
+        user_id: str,
+        since: datetime,
+    ) -> list[RawItem]:
+        params = {
+            "exclude": "replies,retweets",
+            "max_results": str(self.config.max_tweets_per_handle),
+            "start_time": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "tweet.fields": "public_metrics,created_at,lang",
+            "expansions": "author_id",
+            "user.fields": "username,name",
+        }
+        try:
+            resp = await client.get(
+                f"{X_API_BASE}/users/{user_id}/tweets",
+                params=params,
+                headers={"Authorization": f"Bearer {self.bearer_token}"},
+            )
+            resp.raise_for_status()
+        except httpx.HTTPError as e:
+            logger.warning("X timeline error for @%s: %s", handle, e)
+            return []
+
+        payload = resp.json()
+        users = {u["id"]: u for u in payload.get("includes", {}).get("users", [])}
+        author_name = users.get(user_id, {}).get("name", handle)
+        return [_tweet_to_raw_item(t, handle, author_name) for t in payload.get("data", [])]
 
     async def fetch(self, since: datetime) -> list[RawItem]:
         if not self.config.enabled:
@@ -74,7 +138,14 @@ class XFetcher(BaseFetcher):
         async with httpx.AsyncClient(timeout=15.0) as client:
             cache = UserIDCache(CACHE_DIR / "user_ids.json")
             user_ids = await cache.resolve(client, self.config.handles, self.bearer_token)
-            # Timeline + search fetches implemented in subsequent tasks.
+
+            for handle in self.config.handles:
+                if handle not in user_ids:
+                    continue
+                items = await self._fetch_timeline(client, handle, user_ids[handle], since)
+                all_items.extend(items)
+                if self.config.sleep_seconds_between_calls:
+                    await asyncio.sleep(self.config.sleep_seconds_between_calls)
 
         logger.info(
             "X: fetched %d tweets from %d handles and %d searches",

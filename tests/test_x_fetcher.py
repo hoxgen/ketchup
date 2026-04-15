@@ -36,3 +36,59 @@ async def test_user_id_cache_resolves_and_persists(tmp_cache_dir):
         ids2 = await cache2.resolve(client, ["lukew"], bearer_token="TOKEN")
     assert ids2 == {"lukew": "111"}
     assert len(respx.calls) == 1   # second call served from cache
+
+
+from src.config import XSearchQuery, XSourceConfig
+
+
+def _tweet(tid: str, text: str, author_id: str = "111",
+           likes: int = 42, replies: int = 3, retweets: int = 5):
+    return {
+        "id": tid,
+        "text": text,
+        "author_id": author_id,
+        "created_at": "2026-04-14T10:00:00.000Z",
+        "lang": "en",
+        "public_metrics": {
+            "like_count": likes,
+            "reply_count": replies,
+            "retweet_count": retweets,
+            "quote_count": 0,
+            "bookmark_count": 0,
+            "impression_count": 1000,
+        },
+    }
+
+
+@respx.mock
+async def test_x_fetcher_timeline_maps_to_raw_items(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={
+            "data": [{"id": "111", "username": "lukew", "name": "Luke W"}]
+        })
+    )
+    respx.get("https://api.twitter.com/2/users/111/tweets").mock(
+        return_value=httpx.Response(200, json={
+            "data": [_tweet("T1", "On interaction design cost")],
+            "includes": {"users": [{"id": "111", "username": "lukew", "name": "Luke W"}]},
+        })
+    )
+
+    cfg = XSourceConfig(enabled=True, handles=["lukew"], searches=[],
+                        max_tweets_per_handle=15, sleep_seconds_between_calls=0)
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+
+    assert len(items) == 1
+    i = items[0]
+    assert i.source_type == "x"
+    assert i.source_name == "@lukew"
+    assert i.external_id == "T1"
+    assert i.url == "https://x.com/lukew/status/T1"
+    assert i.title.startswith("On interaction design cost")
+    assert i.score == 42
+    assert i.comment_count == 3
+    assert i.author == "@lukew"
+    assert i.metadata["tweet_id"] == "T1"
+    assert i.metadata["author_name"] == "Luke W"
+    assert i.metadata["retweet_count"] == 5
