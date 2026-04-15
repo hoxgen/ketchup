@@ -1,3 +1,5 @@
+window_days: 7   # integer number of days all fetchers look back
+
 digests:
   # tech:                           # post-MVP: broader dev/engineering digest
   #   name: "Tech"
@@ -12,7 +14,6 @@ digests:
   #         - { name: "r/LocalLLaMA", min_score: 10 }
   #         - { name: "r/MachineLearning", min_score: 10 }
   #       fetch_limit: 50
-  #       timeframe: "week"
   #     hackernews:
   #       min_points: 20
   #       hits_per_page: 100
@@ -32,8 +33,11 @@ digests:
         subreddits:
           - { name: "r/userexperience", min_score: 10 }
           - { name: "r/MachineLearning", min_score: 25 }  # AI context for designers
+          - { name: "r/DesignSystems", min_score: 10 }
+          - { name: "r/UXDesign", min_score: 10 }
+          - { name: "r/prototyping", min_score: 5 }
+          - { name: "r/paperdesign", min_score: 3 }
         fetch_limit: 50
-        timeframe: "week"
       hackernews:
         min_points: 15            # triage handles relevance, threshold is just noise floor
         hits_per_page: 100
@@ -44,6 +48,11 @@ digests:
           - { query: "design system", min_points: 5 }
           - { query: "accessibility", min_points: 8 }
           - { query: "css", min_points: 10 }
+          - { query: "prototyping", min_points: 5 }
+          - { query: "usability", min_points: 5 }
+          - { query: "design skills", min_points: 3 }
+          - { query: "paper.design OR pencil.dev", min_points: 3 }
+          - { query: "Agent-Driven Interfaces OR A2UI", min_points: 3 }
       rss:
         feeds:
           - { url: "https://www.nngroup.com/feed/rss/",            name: "Nielsen Norman Group" }
@@ -66,17 +75,49 @@ digests:
           - { url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en", name: "Google News: Vibe Design" }
           - { url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en", name: "Google News: UX Tools" }
           - { url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en", name: "Google News: Accessibility" }
-          # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
-          - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
-          - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
-          - url: "http://localhost:1200/twitter/user/brad_frost" # Brad Frost — design systems
-          - url: "http://localhost:1200/twitter/user/danmall"   # Dan Mall — design systems
       medium:
         feeds:
           - url: "https://uxdesign.cc/feed"
             name: "UX Collective"                               # editorial, curated team
         max_items_per_feed: 15
         fetch_claps: false                                      # Medium blocks scraping
+      x:
+        enabled: true
+        handles:
+          # People (15)
+          - lukew
+          - jmspool
+          - nathanacurtis
+          - soleio
+          - bigmediumjosh
+          - brad_frost
+          - danmall
+          - jina
+          - dylanfield
+          - rauchg
+          - idangazit
+          - femkesvs
+          - karrisaarinen
+          - john_maeda
+          - emollick
+          # Product accounts (3)
+          - figma
+          - paper
+          - pencildev
+        searches:
+          # Standard
+          - { query: 'design tool OR "design tools"', min_faves: 10 }
+          - { query: "ux design OR usability", min_faves: 10 }
+          - { query: 'design system OR "design systems"', min_faves: 10 }
+          - { query: "accessibility", min_faves: 10 }
+          - { query: "css", min_faves: 10 }
+          - { query: "prototyping", min_faves: 10 }
+          # Niche
+          - { query: '"design skills"', min_faves: 3 }
+          - { query: '"Agent-Driven Interfaces" OR A2UI', min_faves: 3 }
+        max_tweets_per_handle: 15
+        max_tweets_per_search: 30
+        digest_section_size: 10
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
