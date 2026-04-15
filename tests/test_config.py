@@ -44,8 +44,8 @@ digests:
 """)
 
     configs = load_digest_configs(config_file)
-    assert "test-digest" in configs
-    digest = configs["test-digest"]
+    assert "test-digest" in configs.digests
+    digest = configs.digests["test-digest"]
     assert digest.name == "Test Digest"
     assert digest.language == "en"
     assert digest.max_items == 10
@@ -76,3 +76,53 @@ def test_sources_config_medium_optional():
     from src.config import SourcesConfig
     config = SourcesConfig()
     assert config.medium is None
+
+
+def test_load_digest_configs_returns_app_config_with_window_days_default(tmp_path):
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("""
+digests:
+  test-digest:
+    name: "Test"
+    language: en
+    schedule: "weekly:sunday:20:00"
+    max_items: 10
+    sources:
+      rss:
+        feeds: []
+    llm:
+      system_prompt_file: "prompts/test.md"
+""")
+    app = load_digest_configs(config_file)
+    assert app.window_days == 7
+    assert "test-digest" in app.digests
+
+
+def test_load_digest_configs_respects_window_days_override(tmp_path):
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("""
+window_days: 14
+digests:
+  test-digest:
+    name: "Test"
+    language: en
+    schedule: "weekly:sunday:20:00"
+    max_items: 10
+    sources:
+      rss:
+        feeds: []
+    llm:
+      system_prompt_file: "prompts/test.md"
+""")
+    app = load_digest_configs(config_file)
+    assert app.window_days == 14
+
+
+def test_load_digest_configs_rejects_invalid_window_days(tmp_path):
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("""
+window_days: 0
+digests: {}
+""")
+    with pytest.raises(Exception):  # pydantic ValidationError
+        load_digest_configs(config_file)

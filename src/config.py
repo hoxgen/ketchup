@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 
@@ -98,16 +98,21 @@ class DigestConfig(BaseModel):
     llm: LLMConfig
 
 
-def load_digest_configs(config_path: Path) -> dict[str, DigestConfig]:
-    """Load digest definitions from config.yaml."""
-    if not config_path.exists():
-        raise FileNotFoundError(f"Config file not found: {config_path}")
+class AppConfig(BaseModel):
+    """Top-level configuration loaded from config.yaml."""
 
-    with open(config_path) as f:
-        raw = yaml.safe_load(f)
+    window_days: int = Field(default=7, ge=1, le=90)
+    digests: dict[str, DigestConfig] = {}
 
-    digests = {}
-    for digest_id, digest_data in raw.get("digests", {}).items():
-        digests[digest_id] = DigestConfig(**digest_data)
+    @classmethod
+    def from_yaml(cls, path: Path) -> "AppConfig":
+        if not path.exists():
+            raise FileNotFoundError(f"Config file not found: {path}")
+        with open(path) as f:
+            raw = yaml.safe_load(f) or {}
+        return cls(**raw)
 
-    return digests
+
+def load_digest_configs(config_path: Path) -> AppConfig:
+    """Load app-level config (window_days + digests) from config.yaml."""
+    return AppConfig.from_yaml(config_path)
