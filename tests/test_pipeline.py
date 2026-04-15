@@ -113,7 +113,7 @@ async def test_pipeline_runs_end_to_end(
         mock_reddit.return_value.fetch = AsyncMock(return_value=mock_items)
         mock_hn.return_value.fetch = AsyncMock(return_value=mock_items)
 
-        await run_digest_pipeline("test-digest", digest_config, app_settings, db)
+        await run_digest_pipeline("test-digest", digest_config, app_settings, db, window_days=7)
 
     # Verify digest was stored
     rows = await db.execute_fetchall("SELECT * FROM digests WHERE digest_type = 'test-digest'")
@@ -165,7 +165,7 @@ async def test_pipeline_increments_digest_number(
         mock_reddit.return_value.fetch = AsyncMock(return_value=mock_items)
         mock_hn.return_value.fetch = AsyncMock(return_value=mock_items)
 
-        await run_digest_pipeline("test-digest", digest_config, app_settings, db)
+        await run_digest_pipeline("test-digest", digest_config, app_settings, db, window_days=7)
 
     rows = await db.execute_fetchall(
         "SELECT number FROM digests WHERE digest_type = 'test-digest' ORDER BY number"
@@ -181,7 +181,7 @@ async def test_pipeline_aborts_on_no_items(digest_config, app_settings, db):
         mock_reddit.return_value.fetch = AsyncMock(return_value=[])
         mock_hn.return_value.fetch = AsyncMock(return_value=[])
 
-        await run_digest_pipeline("test-digest", digest_config, app_settings, db)
+        await run_digest_pipeline("test-digest", digest_config, app_settings, db, window_days=7)
 
     rows = await db.execute_fetchall("SELECT * FROM digests")
     assert len(rows) == 0  # Nothing stored

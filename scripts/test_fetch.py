@@ -40,7 +40,7 @@ async def main():
             subreddits=digest.sources.reddit.subreddits,
             user_agent=settings.reddit_user_agent,
             fetch_limit=digest.sources.reddit.fetch_limit,
-            timeframe=digest.sources.reddit.timeframe,
+            window_days=app_config.window_days,
         )
         items = await fetcher.fetch(since)
         logger.info("Reddit: %d items", len(items))

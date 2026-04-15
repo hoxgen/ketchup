@@ -21,10 +21,11 @@ async def run_digest_pipeline(
     digest_config: DigestConfig,
     settings: AppSettings,
     db: Database,
+    window_days: int = 7,
 ) -> None:
     """Run the full pipeline for a single digest."""
     logger.info("=== Starting pipeline for digest '%s' ===", digest_id)
-    since = datetime.now(UTC) - timedelta(days=7)
+    since = datetime.now(UTC) - timedelta(days=window_days)
 
     # 1. Fetch from all sources
     all_items: list[RawItem] = []
@@ -34,7 +35,7 @@ async def run_digest_pipeline(
             subreddits=digest_config.sources.reddit.subreddits,
             user_agent=settings.reddit_user_agent,
             fetch_limit=digest_config.sources.reddit.fetch_limit,
-            timeframe=digest_config.sources.reddit.timeframe,
+            window_days=window_days,
         )
         items = await fetcher.fetch(since)
         all_items.extend(items)
@@ -106,7 +107,7 @@ async def run_digest_pipeline(
         (
             digest_id,
             next_number,
-            (now - timedelta(days=7)).strftime("%Y-%m-%d"),
+            (now - timedelta(days=window_days)).strftime("%Y-%m-%d"),
             now.strftime("%Y-%m-%d"),
             digest_output.intro,
             digest_output.model_dump_json(),
@@ -122,7 +123,7 @@ async def run_digest_pipeline(
     digest_row = {
         "digest_type": digest_id,
         "number": next_number,
-        "period_start": (now - timedelta(days=7)).strftime("%Y-%m-%d"),
+        "period_start": (now - timedelta(days=window_days)).strftime("%Y-%m-%d"),
         "period_end": now.strftime("%Y-%m-%d"),
         "content": digest_output.model_dump(),
     }
