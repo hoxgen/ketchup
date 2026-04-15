@@ -127,3 +127,35 @@ digests: {}
 """)
     with pytest.raises(ValidationError):
         load_digest_configs(config_file)
+
+
+def test_x_source_config_parses():
+    from src.config import XSourceConfig, XSearchQuery
+    cfg = XSourceConfig(
+        enabled=True,
+        handles=["lukew", "figma"],
+        searches=[
+            XSearchQuery(query="design tool", min_faves=10),
+            XSearchQuery(query='"design skills"', min_faves=3),
+        ],
+        max_tweets_per_handle=15,
+        max_tweets_per_search=30,
+        digest_section_size=10,
+    )
+    assert cfg.enabled is True
+    assert cfg.handles == ["lukew", "figma"]
+    assert cfg.searches[0].min_faves == 10
+    assert cfg.digest_section_size == 10
+
+
+def test_x_source_config_defaults_disabled():
+    from src.config import XSourceConfig
+    cfg = XSourceConfig()
+    assert cfg.enabled is False
+    assert cfg.handles == []
+    assert cfg.searches == []
+
+
+def test_sources_config_x_optional():
+    from src.config import SourcesConfig
+    assert SourcesConfig().x is None
