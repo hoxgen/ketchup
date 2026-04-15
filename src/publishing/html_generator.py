@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup, escape
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,10 @@ def _urlhost(url: str) -> str:
         return url
 
 
+def _nl2br(value: str) -> Markup:
+    return Markup("<br>".join(escape(line) for line in (value or "").split("\n")))
+
+
 def generate_static_html(digest_row: dict, output_dir: Path) -> Path:
     """Render digest to static HTML file.
 
@@ -26,8 +31,9 @@ def generate_static_html(digest_row: dict, output_dir: Path) -> Path:
     Returns:
         Path to the generated HTML file
     """
-    env = Environment(loader=FileSystemLoader("templates"))
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
     env.filters["urlhost"] = _urlhost
+    env.filters["nl2br"] = _nl2br
     template = env.get_template("digest.html")
 
     # Ensure content is parsed

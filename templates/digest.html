@@ -25,6 +25,32 @@
     </section>
     {% endfor %}
 
+    {% if digest.content.voices_from_x %}
+    <section class="voices-from-x">
+        <h2 class="section-title">Voices from X</h2>
+        <div class="tweet-grid">
+            {% for card in digest.content.voices_from_x %}
+            <article class="tweet-card">
+                <header class="tweet-head">
+                    <span class="tweet-author">{{ card.author_name }}</span>
+                    <a class="tweet-handle"
+                       href="https://x.com/{{ card.author_handle }}"
+                       target="_blank" rel="noopener">@{{ card.author_handle }}</a>
+                </header>
+                <p class="tweet-text">{{ card.tweet_text | nl2br }}</p>
+                <p class="tweet-context"><em>{{ card.context }}</em></p>
+                <footer class="tweet-meta">
+                    <span>♥ {{ card.metrics.likes }}</span>
+                    <span>↻ {{ card.metrics.reposts }}</span>
+                    <span>💬 {{ card.metrics.replies }}</span>
+                    <a href="{{ card.tweet_url }}" target="_blank" rel="noopener">View on X →</a>
+                </footer>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     {% if digest.content.honorable_mentions %}
     <section class="honorable-mentions">
         <h2 class="section-title">Honorable Mentions</h2>
