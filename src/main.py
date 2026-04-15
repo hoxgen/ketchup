@@ -19,7 +19,7 @@ from src.scheduler import is_digest_due
 logger = logging.getLogger(__name__)
 
 db: Database | None = None
-app_config: AppConfig = AppConfig()
+app_config: AppConfig | None = None
 
 
 async def _run_due_digests(settings: AppSettings, database: Database) -> None:
@@ -61,6 +61,8 @@ templates.env.filters["urlhost"] = _urlhost
 
 def _feeds() -> list[dict]:
     """Return list of {id, name} for all configured digests."""
+    if app_config is None:
+        return []
     return [{"id": k, "name": v.name} for k, v in app_config.digests.items()]
 
 
@@ -80,7 +82,11 @@ async def index(request: Request):
 @app.get("/archive", response_class=HTMLResponse)
 async def archive(request: Request, feed: str | None = None):
     """List digests for the given feed (defaults to first configured)."""
-    active_feed = feed or (list(app_config.digests.keys())[0] if app_config.digests else None)
+    active_feed = feed or (
+        list(app_config.digests.keys())[0]
+        if app_config is not None and app_config.digests
+        else None
+    )
     if active_feed:
         rows = await db.execute_fetchall(
             "SELECT digest_type, number, period_end, items_selected "
@@ -233,6 +239,8 @@ async def styleguide(request: Request):
 async def alt_index(request: Request):
     """Experimental masonry headline layout."""
     all_items = []
+    if app_config is None:
+        return templates.TemplateResponse(request, "alt.html", {"items": []})
     for digest_id in app_config.digests:
         rows = await db.execute_fetchall(
             "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
