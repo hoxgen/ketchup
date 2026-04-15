@@ -179,3 +179,28 @@ async def test_x_fetcher_missing_token_returns_empty(tmp_cache_dir):
     fetcher = XFetcher(cfg, bearer_token="", window_days=7)
     items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
     assert items == []
+
+
+@respx.mock
+async def test_x_fetcher_caches_responses_within_ttl(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={
+            "data": [{"id": "111", "username": "lukew", "name": "Luke W"}]
+        })
+    )
+    respx.get("https://api.twitter.com/2/users/111/tweets").mock(
+        return_value=httpx.Response(200, json={"data": [_tweet("T1", "hi")]})
+    )
+
+    cfg = XSourceConfig(enabled=True, handles=["lukew"], searches=[],
+                        sleep_seconds_between_calls=0, cache_ttl_hours=24)
+
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items1 = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    calls_after_first = len(respx.calls)
+
+    fetcher2 = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items2 = await fetcher2.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+
+    assert len(items1) == len(items2) == 1
+    assert len(respx.calls) == calls_after_first

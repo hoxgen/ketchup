@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 from datetime import UTC, datetime, timedelta
@@ -54,6 +55,35 @@ class UserIDCache:
         self.path.write_text(json.dumps(self._ids, indent=2))
 
 
+def _cache_key(method: str, url: str, params: dict) -> str:
+    key_src = f"{method}|{url}|{json.dumps(params, sort_keys=True)}"
+    return hashlib.sha256(key_src.encode()).hexdigest()[:32]
+
+
+class ResponseCache:
+    """Disk-backed cache of X API JSON responses with TTL."""
+
+    def __init__(self, root: Path, ttl_hours: int):
+        self.root = root
+        self.ttl = timedelta(hours=ttl_hours)
+
+    def get(self, key: str) -> dict | None:
+        path = self.root / f"{key}.json"
+        if not path.exists():
+            return None
+        mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
+        if datetime.now(UTC) - mtime > self.ttl:
+            return None
+        try:
+            return json.loads(path.read_text())
+        except json.JSONDecodeError:
+            return None
+
+    def set(self, key: str, data: dict) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        (self.root / f"{key}.json").write_text(json.dumps(data))
+
+
 def _tweet_to_raw_item(
     tweet: dict,
     handle: str,
@@ -93,12 +123,34 @@ class XFetcher(BaseFetcher):
         self.bearer_token = bearer_token
         self.window_days = window_days
 
+    async def _cached_get(
+        self,
+        client: httpx.AsyncClient,
+        url: str,
+        params: dict,
+        cache: ResponseCache,
+    ) -> dict:
+        key = _cache_key("GET", url, params)
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+        resp = await client.get(
+            url,
+            params=params,
+            headers={"Authorization": f"Bearer {self.bearer_token}"},
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        cache.set(key, data)
+        return data
+
     async def _fetch_timeline(
         self,
         client: httpx.AsyncClient,
         handle: str,
         user_id: str,
         since: datetime,
+        cache: ResponseCache,
     ) -> list[RawItem]:
         params = {
             "exclude": "replies,retweets",
@@ -109,17 +161,13 @@ class XFetcher(BaseFetcher):
             "user.fields": "username,name",
         }
         try:
-            resp = await client.get(
-                f"{X_API_BASE}/users/{user_id}/tweets",
-                params=params,
-                headers={"Authorization": f"Bearer {self.bearer_token}"},
+            payload = await self._cached_get(
+                client, f"{X_API_BASE}/users/{user_id}/tweets", params, cache
             )
-            resp.raise_for_status()
         except httpx.HTTPError as e:
             logger.warning("X timeline error for @%s: %s", handle, e)
             return []
 
-        payload = resp.json()
         users = {u["id"]: u for u in payload.get("includes", {}).get("users", [])}
         author_name = users.get(user_id, {}).get("name", handle)
         return [_tweet_to_raw_item(t, handle, author_name) for t in payload.get("data", [])]
@@ -129,6 +177,7 @@ class XFetcher(BaseFetcher):
         client: httpx.AsyncClient,
         search: XSearchQuery,
         since: datetime,
+        cache: ResponseCache,
     ) -> list[RawItem]:
         q = f"{search.query} min_faves:{search.min_faves} lang:en -is:retweet -is:reply"
         params = {
@@ -140,17 +189,13 @@ class XFetcher(BaseFetcher):
             "user.fields": "username,name",
         }
         try:
-            resp = await client.get(
-                f"{X_API_BASE}/tweets/search/recent",
-                params=params,
-                headers={"Authorization": f"Bearer {self.bearer_token}"},
+            payload = await self._cached_get(
+                client, f"{X_API_BASE}/tweets/search/recent", params, cache
             )
-            resp.raise_for_status()
         except httpx.HTTPError as e:
             logger.warning("X search error for %r: %s", search.query, e)
             return []
 
-        payload = resp.json()
         users = {u["id"]: u for u in payload.get("includes", {}).get("users", [])}
         items: list[RawItem] = []
         for tweet in payload.get("data", []):
@@ -172,6 +217,7 @@ class XFetcher(BaseFetcher):
 
         all_items: list[RawItem] = []
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        response_cache = ResponseCache(CACHE_DIR / "responses", self.config.cache_ttl_hours)
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             cache = UserIDCache(CACHE_DIR / "user_ids.json")
@@ -180,13 +226,15 @@ class XFetcher(BaseFetcher):
             for handle in self.config.handles:
                 if handle not in user_ids:
                     continue
-                items = await self._fetch_timeline(client, handle, user_ids[handle], since)
+                items = await self._fetch_timeline(
+                    client, handle, user_ids[handle], since, response_cache
+                )
                 all_items.extend(items)
                 if self.config.sleep_seconds_between_calls:
                     await asyncio.sleep(self.config.sleep_seconds_between_calls)
 
             for search in self.config.searches:
-                items = await self._fetch_search(client, search, since)
+                items = await self._fetch_search(client, search, since, response_cache)
                 all_items.extend(items)
                 if self.config.sleep_seconds_between_calls:
                     await asyncio.sleep(self.config.sleep_seconds_between_calls)
