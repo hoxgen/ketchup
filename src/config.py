@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings
 
 
@@ -38,9 +38,11 @@ class SubredditConfig(BaseModel):
 
 
 class RedditSourceConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     subreddits: list[SubredditConfig] = []
     fetch_limit: int = 50
-    timeframe: str = "week"
+    # timeframe removed — derived from AppConfig.window_days
 
 
 class HackerNewsSearchQuery(BaseModel):

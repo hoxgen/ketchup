@@ -12,18 +12,31 @@ logger = logging.getLogger(__name__)
 REDDIT_BASE = "https://old.reddit.com"
 
 
+def reddit_timeframe_for_window(window_days: int) -> str:
+    """Map integer window_days to the nearest-wider Reddit t= bucket.
+
+    Reddit's API only accepts: hour | day | week | month | year | all.
+    The local `published_at > since` filter trims to the exact window.
+    """
+    if window_days <= 7:
+        return "week"
+    if window_days <= 30:
+        return "month"
+    return "year"
+
+
 class RedditFetcher(BaseFetcher):
     def __init__(
         self,
         subreddits: list[SubredditConfig],
         user_agent: str,
         fetch_limit: int = 50,
-        timeframe: str = "week",
+        window_days: int = 7,
     ):
         self.subreddits = subreddits
         self.user_agent = user_agent
         self.fetch_limit = fetch_limit
-        self.timeframe = timeframe
+        self.timeframe = reddit_timeframe_for_window(window_days)
 
     async def fetch(self, since: datetime) -> list[RawItem]:
         items: list[RawItem] = []
@@ -65,6 +78,9 @@ class RedditFetcher(BaseFetcher):
 
             created_utc = post.get("created_utc", 0)
             published = datetime.fromtimestamp(created_utc, tz=UTC)
+
+            if published < since:
+                continue
 
             permalink = post.get("permalink", "")
             discussion_url = f"{REDDIT_BASE}{permalink}" if permalink else None
