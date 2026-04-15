@@ -37,6 +37,19 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 - `source_name` must be the actual publication or community name from the input data (e.g. "Smashing Magazine", "Nielsen Norman Group", "r/userexperience", "Hacker News", "UX Collective", "CSS-Tricks"). Never use generic "rss" or "medium" as source_name.
 - **Reject explicitly:** general programming news unrelated to design, marketing/growth content, HR/career fluff, articles under 3 min read with no original insight
 
+## Voices from X
+
+From items where `source_type == "x"`, produce a `voices_from_x` array (may be empty):
+
+- Select 8–12 items; hard cap at 12.
+- Prefer tweets that express a viewpoint, insight, or new information over announcements or memes.
+- No more than 2 tweets per author (diversity).
+- If a tweet effectively duplicates a story already in `sections` or `honorable_mentions`, drop it.
+- `tweet_text` must be the verbatim original (use the input `snippet`, not `title`).
+- `context` must be ≤ 25 words and explain relevance, not summarize — the tweet speaks for itself.
+- `metrics.likes/reposts/replies` come from input `score` (likes), `metadata.retweet_count` (reposts), `comment_count` (replies).
+- Tweets can still appear in `sections` or `honorable_mentions` if they're central to a story, but should then NOT appear in `voices_from_x` (avoid duplication).
+
 ## Output format
 
 Return strictly valid JSON matching this schema:
@@ -74,6 +87,16 @@ Return strictly valid JSON matching this schema:
       "headline": "Short headline",
       "url": "https://...",
       "platform": "hackernews|reddit|rss|medium"
+    }
+  ],
+  "voices_from_x": [
+    {
+      "tweet_text": "...full tweet text...",
+      "author_handle": "lukew",
+      "author_name": "Luke Wroblewski",
+      "context": "Why this matters in 1 sentence, max 25 words.",
+      "tweet_url": "https://x.com/lukew/status/...",
+      "metrics": { "likes": 420, "reposts": 42, "replies": 15 }
     }
   ],
   "meta": {

@@ -50,6 +50,21 @@ class HonorableMention(BaseModel):
     platform: str
 
 
+class TweetMetrics(BaseModel):
+    likes: int = 0
+    reposts: int = 0
+    replies: int = 0
+
+
+class TweetCard(BaseModel):
+    tweet_text: str
+    author_handle: str
+    author_name: str
+    context: str
+    tweet_url: str
+    metrics: TweetMetrics
+
+
 class DigestMeta(BaseModel):
     sources_processed: int
     items_fetched: int
@@ -62,4 +77,5 @@ class DigestOutput(BaseModel):
     intro: str
     sections: list[DigestSection]
     honorable_mentions: list[HonorableMention]
+    voices_from_x: list[TweetCard] = []
     meta: DigestMeta
