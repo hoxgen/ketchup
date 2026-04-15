@@ -23,13 +23,14 @@ async def main():
     args = parser.parse_args()
 
     settings = AppSettings()
-    configs = load_digest_configs(Path("config.yaml"))
+    app_config = load_digest_configs(Path("config.yaml"))
+    digest_configs = app_config.digests
 
-    if args.digest not in configs:
+    if args.digest not in digest_configs:
         logger.error("Digest '%s' not found in config.yaml", args.digest)
         return
 
-    digest = configs[args.digest]
+    digest = digest_configs[args.digest]
     since = datetime.now(UTC) - timedelta(days=7)
 
     if args.source in ("reddit", "all"):

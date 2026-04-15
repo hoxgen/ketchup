@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src.config import AppSettings, load_digest_configs
+from src.config import AppConfig, AppSettings, load_digest_configs
 from src.db.database import Database
 from src.models import DigestOutput
 from src.pipeline import run_digest_pipeline
@@ -19,13 +19,13 @@ from src.scheduler import is_digest_due
 logger = logging.getLogger(__name__)
 
 db: Database | None = None
-digest_configs: dict = {}
+app_config: AppConfig = AppConfig()
 
 
 async def _run_due_digests(settings: AppSettings, database: Database) -> None:
     """Check all digests and run any that are due. Runs as a background task."""
-    configs = load_digest_configs(Path("config.yaml"))
-    for digest_id, digest_config in configs.items():
+    _app_config = load_digest_configs(Path("config.yaml"))
+    for digest_id, digest_config in _app_config.digests.items():
         try:
             if not await is_digest_due(digest_id, digest_config, database):
                 continue
@@ -37,12 +37,12 @@ async def _run_due_digests(settings: AppSettings, database: Database) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global db, digest_configs
+    global db, app_config
     settings = AppSettings()
     db = Database(settings.database_path)
     await db.initialize()
     logger.info("Database initialized at %s", settings.database_path)
-    digest_configs = load_digest_configs(Path("config.yaml"))
+    app_config = load_digest_configs(Path("config.yaml"))
     asyncio.create_task(_run_due_digests(settings, db))
     yield
     if db:
@@ -61,7 +61,7 @@ templates.env.filters["urlhost"] = _urlhost
 
 def _feeds() -> list[dict]:
     """Return list of {id, name} for all configured digests."""
-    return [{"id": k, "name": v.name} for k, v in digest_configs.items()]
+    return [{"id": k, "name": v.name} for k, v in app_config.digests.items()]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -80,7 +80,7 @@ async def index(request: Request):
 @app.get("/archive", response_class=HTMLResponse)
 async def archive(request: Request, feed: str | None = None):
     """List digests for the given feed (defaults to first configured)."""
-    active_feed = feed or (list(digest_configs.keys())[0] if digest_configs else None)
+    active_feed = feed or (list(app_config.digests.keys())[0] if app_config.digests else None)
     if active_feed:
         rows = await db.execute_fetchall(
             "SELECT digest_type, number, period_end, items_selected "
@@ -233,7 +233,7 @@ async def styleguide(request: Request):
 async def alt_index(request: Request):
     """Experimental masonry headline layout."""
     all_items = []
-    for digest_id in digest_configs:
+    for digest_id in app_config.digests:
         rows = await db.execute_fetchall(
             "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
             (digest_id,),

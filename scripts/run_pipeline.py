@@ -31,20 +31,21 @@ async def main():
     args = parser.parse_args()
 
     settings = AppSettings()
-    configs = load_digest_configs(Path("config.yaml"))
+    app_config = load_digest_configs(Path("config.yaml"))
+    digest_configs = app_config.digests
 
     db = Database(settings.database_path)
     await db.initialize()
 
     try:
         if args.digest:
-            if args.digest not in configs:
+            if args.digest not in digest_configs:
                 logger.error("Digest '%s' not found in config.yaml", args.digest)
                 sys.exit(1)
-            await run_digest_pipeline(args.digest, configs[args.digest], settings, db)
+            await run_digest_pipeline(args.digest, digest_configs[args.digest], settings, db)
         else:
             # Run digests that are due according to their schedule
-            for digest_id, digest_config in configs.items():
+            for digest_id, digest_config in digest_configs.items():
                 try:
                     if not await is_digest_due(digest_id, digest_config, db):
                         logger.info("Digest '%s' is not due yet, skipping", digest_id)
