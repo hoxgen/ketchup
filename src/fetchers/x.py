@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 
-from src.config import XSourceConfig
+from src.config import XSearchQuery, XSourceConfig
 from src.fetchers.base import BaseFetcher
 from src.models import RawItem
 
@@ -124,6 +124,44 @@ class XFetcher(BaseFetcher):
         author_name = users.get(user_id, {}).get("name", handle)
         return [_tweet_to_raw_item(t, handle, author_name) for t in payload.get("data", [])]
 
+    async def _fetch_search(
+        self,
+        client: httpx.AsyncClient,
+        search: XSearchQuery,
+        since: datetime,
+    ) -> list[RawItem]:
+        q = f"{search.query} min_faves:{search.min_faves} lang:en -is:retweet -is:reply"
+        params = {
+            "query": q,
+            "max_results": str(self.config.max_tweets_per_search),
+            "start_time": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "tweet.fields": "public_metrics,created_at,lang",
+            "expansions": "author_id",
+            "user.fields": "username,name",
+        }
+        try:
+            resp = await client.get(
+                f"{X_API_BASE}/tweets/search/recent",
+                params=params,
+                headers={"Authorization": f"Bearer {self.bearer_token}"},
+            )
+            resp.raise_for_status()
+        except httpx.HTTPError as e:
+            logger.warning("X search error for %r: %s", search.query, e)
+            return []
+
+        payload = resp.json()
+        users = {u["id"]: u for u in payload.get("includes", {}).get("users", [])}
+        items: list[RawItem] = []
+        for tweet in payload.get("data", []):
+            author = users.get(tweet["author_id"], {})
+            handle = author.get("username", "unknown")
+            name = author.get("name", handle)
+            items.append(_tweet_to_raw_item(
+                tweet, handle, name, source_name=f"X search: {search.query}"
+            ))
+        return items
+
     async def fetch(self, since: datetime) -> list[RawItem]:
         if not self.config.enabled:
             logger.info("X: disabled, skipping")
@@ -143,6 +181,12 @@ class XFetcher(BaseFetcher):
                 if handle not in user_ids:
                     continue
                 items = await self._fetch_timeline(client, handle, user_ids[handle], since)
+                all_items.extend(items)
+                if self.config.sleep_seconds_between_calls:
+                    await asyncio.sleep(self.config.sleep_seconds_between_calls)
+
+            for search in self.config.searches:
+                items = await self._fetch_search(client, search, since)
                 all_items.extend(items)
                 if self.config.sleep_seconds_between_calls:
                     await asyncio.sleep(self.config.sleep_seconds_between_calls)

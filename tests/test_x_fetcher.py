@@ -92,3 +92,37 @@ async def test_x_fetcher_timeline_maps_to_raw_items(tmp_cache_dir):
     assert i.metadata["tweet_id"] == "T1"
     assert i.metadata["author_name"] == "Luke W"
     assert i.metadata["retweet_count"] == 5
+
+
+@respx.mock
+async def test_x_fetcher_search_returns_raw_items(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+    respx.get("https://api.twitter.com/2/tweets/search/recent").mock(
+        return_value=httpx.Response(200, json={
+            "data": [_tweet("S1", "Thread on design tools", author_id="999")],
+            "includes": {"users": [{"id": "999", "username": "designer", "name": "Des"}]},
+        })
+    )
+
+    cfg = XSourceConfig(
+        enabled=True,
+        handles=[],
+        searches=[XSearchQuery(query='"design tools"', min_faves=10)],
+        max_tweets_per_search=30,
+        sleep_seconds_between_calls=0,
+    )
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+
+    assert len(items) == 1
+    i = items[0]
+    assert i.source_name == 'X search: "design tools"'
+    assert i.author == "@designer"
+    assert i.external_id == "S1"
+    # Verify query was properly built (search is the only call; handles=[] skips /users/by)
+    search_call = next(c for c in respx.calls if "search/recent" in str(c.request.url))
+    call_url = str(search_call.request.url)
+    assert 'min_faves%3A10' in call_url or "min_faves:10" in call_url
+    assert "lang%3Aen" in call_url or "lang:en" in call_url
