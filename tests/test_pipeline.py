@@ -277,3 +277,53 @@ async def test_fetch_for_digest_returns_aggregated_items(tmp_path):
         assert items[0].title == "A"
     finally:
         await db.close()
+
+
+async def test_load_recent_items_returns_items_within_window(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from src.db.database import Database
+    from src.pipeline import _load_recent_items_from_db
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        now = datetime.now(UTC)
+        old = (now - timedelta(days=30)).isoformat()
+        recent = (now - timedelta(days=2)).isoformat()
+
+        # Old item — outside the 7-day window
+        await db.execute(
+            """INSERT INTO items (external_id, url, normalized_url, title,
+               score, fetched_at, metadata) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "old-1",
+                "https://example.com/old",
+                "https://example.com/old",
+                "Old",
+                10,
+                old,
+                '{"sources": []}',
+            ),
+        )
+        # Recent item — inside window
+        await db.execute(
+            """INSERT INTO items (external_id, url, normalized_url, title,
+               score, fetched_at, metadata) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "new-1",
+                "https://example.com/new",
+                "https://example.com/new",
+                "New",
+                20,
+                recent,
+                '{"sources": [{"source_type": "rss", "source_name": "Blog"}]}',
+            ),
+        )
+
+        items = await _load_recent_items_from_db(db, window_days=7)
+        urls = [i.url for i in items]
+        assert "https://example.com/new" in urls
+        assert "https://example.com/old" not in urls
+    finally:
+        await db.close()

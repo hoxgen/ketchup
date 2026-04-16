@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -76,6 +77,43 @@ async def fetch_for_digest(
     return aggregated
 
 
+async def _load_recent_items_from_db(db: Database, window_days: int) -> list[RawItem]:
+    """Load items from DB whose fetched_at is within the last window_days.
+
+    Used by synth to include items preserved in DB from earlier daily fetches
+    but no longer returned by upstream APIs (e.g. HN search results that have
+    rotated, X timeline items that have aged out).
+    """
+    since = (datetime.now(UTC) - timedelta(days=window_days)).isoformat()
+    rows = await db.execute_fetchall(
+        "SELECT * FROM items WHERE fetched_at >= ? ORDER BY score DESC NULLS LAST",
+        (since,),
+    )
+
+    items: list[RawItem] = []
+    for row in rows:
+        meta = json.loads(row["metadata"] or "{}")
+        sources = meta.get("sources") or []
+        primary = sources[0] if sources else {}
+        items.append(
+            RawItem(
+                source_type=primary.get("source_type", "unknown"),
+                source_name=primary.get("source_name", "unknown"),
+                external_id=row["external_id"] or "",
+                url=row["url"],
+                title=row["title"],
+                score=row["score"],
+                comment_count=row["comment_count"],
+                author=row["author"],
+                published_at=datetime.fromisoformat(row["published_at"]) if row["published_at"] else None,
+                snippet=row["snippet"],
+                discussion_url=primary.get("discussion_url"),
+                metadata=meta,
+            )
+        )
+    return items
+
+
 async def run_digest_pipeline(
     digest_id: str,
     digest_config: DigestConfig,
@@ -90,6 +128,13 @@ async def run_digest_pipeline(
     if not aggregated:
         logger.warning("No items — aborting synth for '%s'", digest_id)
         return
+
+    # Augment with items preserved in DB from earlier daily fetches
+    db_items = await _load_recent_items_from_db(db, window_days)
+    fresh_urls = {it.url for it in aggregated}
+    added_from_db = [it for it in db_items if it.url not in fresh_urls]
+    aggregated.extend(added_from_db)
+    logger.info("Augmented with %d DB-only items (window=%dd)", len(added_from_db), window_days)
 
     # 3. Triage — score relevance, cap for synth
     if digest_config.llm.triage_prompt_file:
