@@ -16,18 +16,21 @@ from src.publishing.html_generator import generate_static_html
 logger = logging.getLogger(__name__)
 
 
-async def run_digest_pipeline(
+async def fetch_for_digest(
     digest_id: str,
     digest_config: DigestConfig,
     settings: AppSettings,
     db: Database,
-    window_days: int = 7,
-) -> None:
-    """Run the full pipeline for a single digest."""
-    logger.info("=== Starting pipeline for digest '%s' ===", digest_id)
+    window_days: int,
+) -> list[RawItem]:
+    """Fetch all configured sources for a digest, aggregate+dedupe, persist to DB.
+
+    Returns the aggregated items (in-memory). Safe to call repeatedly — aggregator
+    upserts idempotently thanks to the unique index on items.normalized_url.
+    """
+    logger.info("=== Fetching for digest '%s' (window_days=%d) ===", digest_id, window_days)
     since = datetime.now(UTC) - timedelta(days=window_days)
 
-    # 1. Fetch from all sources
     all_items: list[RawItem] = []
 
     if digest_config.sources.reddit.subreddits:
@@ -37,8 +40,7 @@ async def run_digest_pipeline(
             fetch_limit=digest_config.sources.reddit.fetch_limit,
             window_days=window_days,
         )
-        items = await fetcher.fetch(since)
-        all_items.extend(items)
+        all_items.extend(await fetcher.fetch(since))
 
     if digest_config.sources.hackernews is not None:
         fetcher = HackerNewsFetcher(
@@ -46,18 +48,15 @@ async def run_digest_pipeline(
             hits_per_page=digest_config.sources.hackernews.hits_per_page,
             searches=digest_config.sources.hackernews.searches,
         )
-        items = await fetcher.fetch(since)
-        all_items.extend(items)
+        all_items.extend(await fetcher.fetch(since))
 
     if digest_config.sources.rss.feeds:
         fetcher = RSSFetcher(feeds=digest_config.sources.rss.feeds)
-        items = await fetcher.fetch(since)
-        all_items.extend(items)
+        all_items.extend(await fetcher.fetch(since))
 
     if digest_config.sources.medium is not None and digest_config.sources.medium.feeds:
         fetcher = MediumFetcher(config=digest_config.sources.medium)
-        items = await fetcher.fetch(since)
-        all_items.extend(items)
+        all_items.extend(await fetcher.fetch(since))
 
     if digest_config.sources.x is not None and digest_config.sources.x.enabled:
         from src.fetchers.x import XFetcher
@@ -66,18 +65,33 @@ async def run_digest_pipeline(
             bearer_token=settings.x_api_bearer_token,
             window_days=window_days,
         )
-        items = await fetcher.fetch(since)
-        all_items.extend(items)
+        all_items.extend(await fetcher.fetch(since))
 
     if not all_items:
-        logger.warning("No items fetched for '%s', aborting pipeline", digest_id)
+        logger.warning("No items fetched for '%s'", digest_id)
+        return []
+
+    aggregated = await aggregate(all_items, db)
+    logger.info("=== Fetch complete for '%s': %d aggregated ===", digest_id, len(aggregated))
+    return aggregated
+
+
+async def run_digest_pipeline(
+    digest_id: str,
+    digest_config: DigestConfig,
+    settings: AppSettings,
+    db: Database,
+    window_days: int = 7,
+) -> None:
+    """Run the full pipeline for a single digest: fetch + synth + publish."""
+    logger.info("=== Starting pipeline for digest '%s' ===", digest_id)
+    aggregated = await fetch_for_digest(digest_id, digest_config, settings, db, window_days)
+
+    if not aggregated:
+        logger.warning("No items — aborting synth for '%s'", digest_id)
         return
 
-    # 2. Aggregate and deduplicate
-    aggregated = await aggregate(all_items, db)
-
-    # 3. Triage — score relevance across ALL sources, then cap for synthesis
-    # Pass all aggregated items so RSS/Medium (score=None) compete on relevance, not community score
+    # 3. Triage — score relevance, cap for synth
     if digest_config.llm.triage_prompt_file:
         triage_model = digest_config.llm.triage_model or settings.llm_model
         items_for_llm = await triage_items(
@@ -88,12 +102,11 @@ async def run_digest_pipeline(
             min_relevance=digest_config.llm.triage_min_relevance,
             min_pass=digest_config.llm.triage_min_pass,
         )
-        # Cap at 4x max_items for synthesis
         items_for_llm = items_for_llm[: digest_config.max_items * 4]
     else:
         items_for_llm = aggregated[: digest_config.max_items * 4]
 
-    # 4. Synthesize with LLM
+    # 4. Synthesize
     digest_output = await synthesize(
         items=items_for_llm,
         system_prompt_file=digest_config.llm.system_prompt_file,
@@ -101,14 +114,14 @@ async def run_digest_pipeline(
         model=settings.llm_model,
     )
 
-    # 5. Determine next digest number
+    # 5. Next digest number
     rows = await db.execute_fetchall(
         "SELECT COALESCE(MAX(number), 0) as max_num FROM digests WHERE digest_type = ?",
         (digest_id,),
     )
     next_number = rows[0]["max_num"] + 1
 
-    # 6. Store digest to DB
+    # 6. Persist digest
     now = datetime.now(UTC)
     await db.execute(
         """INSERT INTO digests (digest_type, number, period_start, period_end, intro, content,
@@ -122,14 +135,14 @@ async def run_digest_pipeline(
             digest_output.intro,
             digest_output.model_dump_json(),
             settings.llm_model,
-            len(all_items),
+            len(aggregated),
             digest_output.meta.items_selected,
             now.isoformat(),
             now.isoformat(),
         ),
     )
 
-    # 7. Generate static HTML
+    # 7. Static HTML
     digest_row = {
         "digest_type": digest_id,
         "number": next_number,
@@ -143,7 +156,7 @@ async def run_digest_pipeline(
         "=== Pipeline complete for '%s' #%d: %d items fetched, %d selected, HTML at %s ===",
         digest_id,
         next_number,
-        len(all_items),
+        len(aggregated),
         digest_output.meta.items_selected,
         output_path,
     )

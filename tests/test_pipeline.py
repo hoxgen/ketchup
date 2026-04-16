@@ -223,3 +223,57 @@ async def test_pipeline_aborts_on_no_items(digest_config, app_settings, db):
 
     rows = await db.execute_fetchall("SELECT * FROM digests")
     assert len(rows) == 0  # Nothing stored
+
+
+async def test_fetch_for_digest_returns_aggregated_items(tmp_path):
+    """fetch_for_digest runs fetchers + aggregate and returns deduped items."""
+    from datetime import UTC, datetime
+    from unittest.mock import AsyncMock, patch
+
+    from src.config import (
+        AppSettings,
+        DigestConfig,
+        LLMConfig,
+        RedditSourceConfig,
+        SourcesConfig,
+        SubredditConfig,
+    )
+    from src.db.database import Database
+    from src.models import RawItem
+    from src.pipeline import fetch_for_digest
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        cfg = DigestConfig(
+            name="t",
+            language="en",
+            schedule="weekly:sunday:20:00",
+            sources=SourcesConfig(
+                reddit=RedditSourceConfig(subreddits=[SubredditConfig(name="r/webdev")]),
+            ),
+            llm=LLMConfig(system_prompt_file="prompts/design.md"),
+        )
+        settings = AppSettings(llm_api_key="sk-test")
+
+        fake_items = [
+            RawItem(
+                source_type="reddit",
+                source_name="r/webdev",
+                external_id="1",
+                url="https://example.com/a",
+                title="A",
+                score=100,
+                published_at=datetime(2026, 4, 10, tzinfo=UTC),
+            ),
+        ]
+        with patch("src.pipeline.RedditFetcher") as mock_cls:
+            mock_instance = mock_cls.return_value
+            mock_instance.fetch = AsyncMock(return_value=fake_items)
+
+            items = await fetch_for_digest("t", cfg, settings, db, window_days=7)
+
+        assert len(items) == 1
+        assert items[0].title == "A"
+    finally:
+        await db.close()
