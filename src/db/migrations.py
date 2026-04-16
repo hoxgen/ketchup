@@ -53,4 +53,9 @@ CREATE TABLE IF NOT EXISTS digest_items (
     section TEXT,
     is_honorable_mention BOOLEAN DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS fetch_runs (
+    digest_type TEXT PRIMARY KEY,
+    last_run_at DATETIME NOT NULL
+);
 """

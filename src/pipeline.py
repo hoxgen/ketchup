@@ -13,6 +13,7 @@ from src.processing.aggregator import aggregate
 from src.processing.synthesizer import synthesize
 from src.processing.triage import triage_items
 from src.publishing.html_generator import generate_static_html
+from src.scheduler import mark_fetch_run
 
 logger = logging.getLogger(__name__)
 
@@ -34,48 +35,54 @@ async def fetch_for_digest(
 
     all_items: list[RawItem] = []
 
-    if digest_config.sources.reddit.subreddits:
-        fetcher = RedditFetcher(
-            subreddits=digest_config.sources.reddit.subreddits,
-            user_agent=settings.reddit_user_agent,
-            fetch_limit=digest_config.sources.reddit.fetch_limit,
-            window_days=window_days,
-        )
-        all_items.extend(await fetcher.fetch(since))
+    try:
+        if digest_config.sources.reddit.subreddits:
+            fetcher = RedditFetcher(
+                subreddits=digest_config.sources.reddit.subreddits,
+                user_agent=settings.reddit_user_agent,
+                fetch_limit=digest_config.sources.reddit.fetch_limit,
+                window_days=window_days,
+            )
+            all_items.extend(await fetcher.fetch(since))
 
-    if digest_config.sources.hackernews is not None:
-        fetcher = HackerNewsFetcher(
-            min_points=digest_config.sources.hackernews.min_points,
-            hits_per_page=digest_config.sources.hackernews.hits_per_page,
-            searches=digest_config.sources.hackernews.searches,
-        )
-        all_items.extend(await fetcher.fetch(since))
+        if digest_config.sources.hackernews is not None:
+            fetcher = HackerNewsFetcher(
+                min_points=digest_config.sources.hackernews.min_points,
+                hits_per_page=digest_config.sources.hackernews.hits_per_page,
+                searches=digest_config.sources.hackernews.searches,
+            )
+            all_items.extend(await fetcher.fetch(since))
 
-    if digest_config.sources.rss.feeds:
-        fetcher = RSSFetcher(feeds=digest_config.sources.rss.feeds)
-        all_items.extend(await fetcher.fetch(since))
+        if digest_config.sources.rss.feeds:
+            fetcher = RSSFetcher(feeds=digest_config.sources.rss.feeds)
+            all_items.extend(await fetcher.fetch(since))
 
-    if digest_config.sources.medium is not None and digest_config.sources.medium.feeds:
-        fetcher = MediumFetcher(config=digest_config.sources.medium)
-        all_items.extend(await fetcher.fetch(since))
+        if digest_config.sources.medium is not None and digest_config.sources.medium.feeds:
+            fetcher = MediumFetcher(config=digest_config.sources.medium)
+            all_items.extend(await fetcher.fetch(since))
 
-    if digest_config.sources.x is not None and digest_config.sources.x.enabled:
-        from src.fetchers.x import XFetcher
+        if digest_config.sources.x is not None and digest_config.sources.x.enabled:
+            from src.fetchers.x import XFetcher
 
-        fetcher = XFetcher(
-            config=digest_config.sources.x,
-            bearer_token=settings.x_api_bearer_token,
-            window_days=window_days,
-        )
-        all_items.extend(await fetcher.fetch(since))
+            fetcher = XFetcher(
+                config=digest_config.sources.x,
+                bearer_token=settings.x_api_bearer_token,
+                window_days=window_days,
+            )
+            all_items.extend(await fetcher.fetch(since))
 
-    if not all_items:
-        logger.warning("No items fetched for '%s'", digest_id)
-        return []
+        if not all_items:
+            logger.warning("No items fetched for '%s'", digest_id)
+            return []
 
-    aggregated = await aggregate(all_items, db)
-    logger.info("=== Fetch complete for '%s': %d aggregated ===", digest_id, len(aggregated))
-    return aggregated
+        aggregated = await aggregate(all_items, db)
+        logger.info("=== Fetch complete for '%s': %d aggregated ===", digest_id, len(aggregated))
+        return aggregated
+    finally:
+        # Mark the run unconditionally: quiet fetch days (zero items) and crashing
+        # fetchers both still register, otherwise the 24h gate is defeated on every
+        # server boot.
+        await mark_fetch_run(digest_id, db)
 
 
 async def _load_recent_items_from_db(db: Database, window_days: int) -> list[RawItem]:

@@ -225,6 +225,56 @@ async def test_pipeline_aborts_on_no_items(digest_config, app_settings, db):
     assert len(rows) == 0  # Nothing stored
 
 
+async def test_fetch_for_digest_marks_run_even_when_empty(tmp_path):
+    """mark_fetch_run must fire even when fetchers yield zero items.
+
+    Otherwise a quiet day (all fetchers return []) would defeat the 24h gate,
+    because is_fetch_due would keep returning True on every boot.
+    """
+    from unittest.mock import AsyncMock, patch
+
+    from src.config import (
+        AppSettings,
+        DigestConfig,
+        LLMConfig,
+        RedditSourceConfig,
+        SourcesConfig,
+        SubredditConfig,
+    )
+    from src.db.database import Database
+    from src.pipeline import fetch_for_digest
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        cfg = DigestConfig(
+            name="t",
+            language="en",
+            schedule="weekly:sunday:20:00",
+            sources=SourcesConfig(
+                reddit=RedditSourceConfig(subreddits=[SubredditConfig(name="r/webdev")]),
+            ),
+            llm=LLMConfig(system_prompt_file="prompts/design.md"),
+        )
+        settings = AppSettings(llm_api_key="sk-test")
+
+        with patch("src.pipeline.RedditFetcher") as mock_cls:
+            mock_instance = mock_cls.return_value
+            mock_instance.fetch = AsyncMock(return_value=[])
+
+            items = await fetch_for_digest("quiet-day", cfg, settings, db, window_days=7)
+
+        assert items == []
+        rows = await db.execute_fetchall(
+            "SELECT digest_type FROM fetch_runs WHERE digest_type = ?",
+            ("quiet-day",),
+        )
+        assert len(rows) == 1
+        assert rows[0]["digest_type"] == "quiet-day"
+    finally:
+        await db.close()
+
+
 async def test_fetch_for_digest_returns_aggregated_items(tmp_path):
     """fetch_for_digest runs fetchers + aggregate and returns deduped items."""
     from datetime import UTC, datetime
