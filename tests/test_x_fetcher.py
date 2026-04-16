@@ -122,10 +122,54 @@ async def test_x_fetcher_search_returns_raw_items(tmp_cache_dir):
     assert i.author == "@designer"
     assert i.external_id == "S1"
     # Verify query was properly built (search is the only call; handles=[] skips /users/by)
+    # `min_faves:` is a premium operator, so we filter client-side; only lang filter is on the wire.
     search_call = next(c for c in respx.calls if "search/recent" in str(c.request.url))
     call_url = str(search_call.request.url)
-    assert 'min_faves%3A10' in call_url or "min_faves:10" in call_url
     assert "lang%3Aen" in call_url or "lang:en" in call_url
+    assert "min_faves" not in call_url
+
+
+@respx.mock
+async def test_x_fetcher_search_filters_min_faves_client_side(tmp_cache_dir):
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+    respx.get("https://api.twitter.com/2/tweets/search/recent").mock(
+        return_value=httpx.Response(200, json={
+            "data": [
+                _tweet("KEEP", "high-like tweet", author_id="999", likes=50),
+                _tweet("DROP", "low-like tweet", author_id="999", likes=5),
+            ],
+            "includes": {"users": [{"id": "999", "username": "d", "name": "D"}]},
+        })
+    )
+    cfg = XSourceConfig(
+        enabled=True, handles=[],
+        searches=[XSearchQuery(query="design", min_faves=10)],
+        sleep_seconds_between_calls=0,
+    )
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert [i.external_id for i in items] == ["KEEP"]
+
+
+@respx.mock
+async def test_x_fetcher_user_id_cache_is_case_insensitive(tmp_cache_dir):
+    # X returns usernames with original casing (e.g. "LukeW") while config may use lowercase.
+    respx.get("https://api.twitter.com/2/users/by").mock(
+        return_value=httpx.Response(200, json={
+            "data": [{"id": "111", "username": "LukeW", "name": "Luke W"}]
+        })
+    )
+    respx.get("https://api.twitter.com/2/users/111/tweets").mock(
+        return_value=httpx.Response(200, json={"data": [_tweet("T1", "hi")]})
+    )
+    cfg = XSourceConfig(enabled=True, handles=["lukew"], searches=[],
+                        sleep_seconds_between_calls=0)
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", window_days=7)
+    items = await fetcher.fetch(datetime(2026, 4, 8, tzinfo=UTC))
+    assert len(items) == 1
+    assert items[0].source_name == "@lukew"
 
 
 @respx.mock

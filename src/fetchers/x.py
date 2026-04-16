@@ -18,14 +18,15 @@ CACHE_DIR = Path("data/cache/x_api")
 
 
 class UserIDCache:
-    """Persist username → user_id mapping to disk."""
+    """Persist username → user_id mapping to disk. Handles are case-insensitive."""
 
     def __init__(self, path: Path):
         self.path = path
         self._ids: dict[str, str] = {}
         if path.exists():
             try:
-                self._ids = json.loads(path.read_text())
+                raw = json.loads(path.read_text())
+                self._ids = {k.lower(): v for k, v in raw.items()}
             except json.JSONDecodeError:
                 logger.warning("X: corrupted user_ids cache, ignoring")
 
@@ -35,7 +36,7 @@ class UserIDCache:
         handles: list[str],
         bearer_token: str,
     ) -> dict[str, str]:
-        missing = [h for h in handles if h not in self._ids]
+        missing = [h for h in handles if h.lower() not in self._ids]
         if missing:
             usernames = ",".join(missing)
             resp = await client.get(
@@ -46,9 +47,9 @@ class UserIDCache:
             )
             resp.raise_for_status()
             for user in resp.json().get("data", []):
-                self._ids[user["username"]] = user["id"]
+                self._ids[user["username"].lower()] = user["id"]
             self._persist()
-        return {h: self._ids[h] for h in handles if h in self._ids}
+        return {h: self._ids[h.lower()] for h in handles if h.lower() in self._ids}
 
     def _persist(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +180,8 @@ class XFetcher(BaseFetcher):
         since: datetime,
         cache: ResponseCache,
     ) -> list[RawItem]:
-        q = f"{search.query} min_faves:{search.min_faves} lang:en -is:retweet -is:reply"
+        # `min_faves:` is a premium (Enterprise/Academic) operator; filter client-side instead.
+        q = f"{search.query} lang:en -is:retweet -is:reply"
         params = {
             "query": q,
             "max_results": str(self.config.max_tweets_per_search),
@@ -199,6 +201,9 @@ class XFetcher(BaseFetcher):
         users = {u["id"]: u for u in payload.get("includes", {}).get("users", [])}
         items: list[RawItem] = []
         for tweet in payload.get("data", []):
+            likes = tweet.get("public_metrics", {}).get("like_count", 0)
+            if likes < search.min_faves:
+                continue
             author = users.get(tweet["author_id"], {})
             handle = author.get("username", "unknown")
             name = author.get("name", handle)
