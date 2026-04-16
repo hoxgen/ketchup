@@ -42,6 +42,18 @@ uvicorn src.main:app --port 8000
 
 Each digest defines its sources (subreddits, HN filters, RSS feeds), schedule, and LLM prompt. See the included `ux-tech` digest as an example.
 
+Each digest can override the default lookback window:
+
+```yaml
+window_days: 7   # AppConfig default
+
+digests:
+  security:
+    name: "Security Weekly"
+    window_days: 30    # overrides AppConfig.window_days for this digest only
+    ...
+```
+
 ## Debug
 
 Hidden page listing every fetched item with scores and source metadata:
@@ -58,11 +70,17 @@ Not linked from navigation — open the URL directly after a pipeline run.
 ## Commands
 
 ```bash
-# Generate digest
-python scripts/run_pipeline.py --digest ux-tech
+# Fetch-only (daily) — populates items table without LLM call
+python scripts/fetch_all.py                 # all digests
+python scripts/fetch_all.py --digest design # one digest
 
-# Run all configured digests
-python scripts/run_pipeline.py
+# Full pipeline (weekly) — fetch + synth + publish
+python scripts/run_pipeline.py --digest design
+python scripts/run_pipeline.py              # all digests that are due
+
+# Cron recipe (daily fetch at 05:00 local)
+# crontab -e
+# 0 5 * * * cd /path/to/ketchup && .venv/bin/python scripts/fetch_all.py >> logs/fetch.log 2>&1
 
 # Start web server (development)
 uvicorn src.main:app --reload --port 8000
