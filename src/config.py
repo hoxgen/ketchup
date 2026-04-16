@@ -111,6 +111,7 @@ class DigestConfig(BaseModel):
     language: str
     schedule: str
     description: str | None = None
+    window_days: int | None = Field(default=None, ge=1, le=90)
     max_items: int = 12
     sources: SourcesConfig
     llm: LLMConfig

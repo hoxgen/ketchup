@@ -42,9 +42,11 @@ async def main():
             if args.digest not in digest_configs:
                 logger.error("Digest '%s' not found in config.yaml", args.digest)
                 sys.exit(1)
+            cfg = digest_configs[args.digest]
+            window_days = cfg.window_days or app_config.window_days
             await run_digest_pipeline(
-                args.digest, digest_configs[args.digest], settings, db,
-                window_days=app_config.window_days,
+                args.digest, cfg, settings, db,
+                window_days=window_days,
             )
         else:
             # Run digests that are due according to their schedule
@@ -53,9 +55,10 @@ async def main():
                     if not await is_digest_due(digest_id, digest_config, db):
                         logger.info("Digest '%s' is not due yet, skipping", digest_id)
                         continue
+                    window_days = digest_config.window_days or app_config.window_days
                     await run_digest_pipeline(
                         digest_id, digest_config, settings, db,
-                        window_days=app_config.window_days,
+                        window_days=window_days,
                     )
                 except Exception:
                     logger.exception("Pipeline failed for '%s'", digest_id)

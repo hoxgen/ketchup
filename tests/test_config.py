@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.config import AppSettings, load_digest_configs
+from src.config import AppSettings, DigestConfig, LLMConfig, SourcesConfig, load_digest_configs
 
 
 def test_app_settings_loads_from_env(monkeypatch):
@@ -159,3 +159,26 @@ def test_x_source_config_defaults_disabled():
 def test_sources_config_x_optional():
     from src.config import SourcesConfig
     assert SourcesConfig().x is None
+
+
+def test_digest_config_window_days_override():
+    cfg = DigestConfig(
+        name="t",
+        language="en",
+        schedule="weekly:sunday:20:00",
+        window_days=30,
+        sources=SourcesConfig(),
+        llm=LLMConfig(system_prompt_file="x.md"),
+    )
+    assert cfg.window_days == 30
+
+
+def test_digest_config_window_days_defaults_none():
+    cfg = DigestConfig(
+        name="t",
+        language="en",
+        schedule="weekly:sunday:20:00",
+        sources=SourcesConfig(),
+        llm=LLMConfig(system_prompt_file="x.md"),
+    )
+    assert cfg.window_days is None
