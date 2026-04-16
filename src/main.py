@@ -23,16 +23,32 @@ app_config: AppConfig | None = None
 
 
 async def _run_due_digests(settings: AppSettings, database: Database) -> None:
-    """Check all digests and run any that are due. Runs as a background task."""
+    """Run fetch-only for digests where fetching is due, then synth for those where synth is due."""
+    from src.pipeline import fetch_for_digest
+    from src.scheduler import is_fetch_due
+
     _app_config = load_digest_configs(Path("config.yaml"))
     for digest_id, digest_config in _app_config.digests.items():
+        window = digest_config.window_days or _app_config.window_days
+
+        # Fetch (daily)
+        try:
+            if await is_fetch_due(digest_id, database, interval_hours=24):
+                logger.info("Fetch due for '%s' — running fetch_for_digest", digest_id)
+                await fetch_for_digest(digest_id, digest_config, settings, database, window)
+        except Exception:
+            logger.exception("Fetch failed for '%s'", digest_id)
+
+        # Synth (weekly)
         try:
             if not await is_digest_due(digest_id, digest_config, database):
                 continue
-            logger.info("Digest '%s' is due — starting pipeline in background", digest_id)
-            await run_digest_pipeline(digest_id, digest_config, settings, database)
+            logger.info("Synth due for '%s' — running pipeline", digest_id)
+            await run_digest_pipeline(
+                digest_id, digest_config, settings, database, window_days=window
+            )
         except Exception:
-            logger.exception("Background pipeline failed for '%s'", digest_id)
+            logger.exception("Synth failed for '%s'", digest_id)
 
 
 @asynccontextmanager
