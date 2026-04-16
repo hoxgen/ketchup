@@ -61,6 +61,7 @@ async def fetch_for_digest(
 
     if digest_config.sources.x is not None and digest_config.sources.x.enabled:
         from src.fetchers.x import XFetcher
+
         fetcher = XFetcher(
             config=digest_config.sources.x,
             bearer_token=settings.x_api_bearer_token,
@@ -92,9 +93,26 @@ async def _load_recent_items_from_db(db: Database, window_days: int) -> list[Raw
 
     items: list[RawItem] = []
     for row in rows:
-        meta = json.loads(row["metadata"] or "{}")
+        try:
+            meta = json.loads(row["metadata"] or "{}")
+        except (ValueError, TypeError):
+            logger.warning("Skipping item %s: malformed metadata", row["external_id"])
+            continue
+
         sources = meta.get("sources") or []
         primary = sources[0] if sources else {}
+
+        published_at = None
+        if row["published_at"]:
+            try:
+                published_at = datetime.fromisoformat(row["published_at"])
+            except ValueError:
+                logger.warning(
+                    "Skipping malformed published_at on item %s: %r",
+                    row["external_id"],
+                    row["published_at"],
+                )
+
         items.append(
             RawItem(
                 source_type=primary.get("source_type", "unknown"),
@@ -105,7 +123,7 @@ async def _load_recent_items_from_db(db: Database, window_days: int) -> list[Raw
                 score=row["score"],
                 comment_count=row["comment_count"],
                 author=row["author"],
-                published_at=datetime.fromisoformat(row["published_at"]) if row["published_at"] else None,
+                published_at=published_at,
                 snippet=row["snippet"],
                 discussion_url=primary.get("discussion_url"),
                 metadata=meta,
@@ -125,16 +143,18 @@ async def run_digest_pipeline(
     logger.info("=== Starting pipeline for digest '%s' ===", digest_id)
     aggregated = await fetch_for_digest(digest_id, digest_config, settings, db, window_days)
 
-    if not aggregated:
-        logger.warning("No items — aborting synth for '%s'", digest_id)
-        return
-
-    # Augment with items preserved in DB from earlier daily fetches
+    # Augment with items preserved in DB from earlier daily fetches. Done before
+    # the empty-check so a fetch-day flop (rate limit, transient API error) still
+    # lets synth run on DB content accumulated earlier in the window.
     db_items = await _load_recent_items_from_db(db, window_days)
     fresh_urls = {it.url for it in aggregated}
     added_from_db = [it for it in db_items if it.url not in fresh_urls]
     aggregated.extend(added_from_db)
     logger.info("Augmented with %d DB-only items (window=%dd)", len(added_from_db), window_days)
+
+    if not aggregated:
+        logger.warning("No items (fresh or DB) — aborting synth for '%s'", digest_id)
+        return
 
     # 3. Triage — score relevance, cap for synth
     if digest_config.llm.triage_prompt_file:

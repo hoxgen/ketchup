@@ -327,3 +327,85 @@ async def test_load_recent_items_returns_items_within_window(tmp_path):
         assert "https://example.com/old" not in urls
     finally:
         await db.close()
+
+
+async def test_load_recent_items_skips_malformed_published_at(tmp_path, caplog):
+    import logging
+    from datetime import UTC, datetime, timedelta
+
+    from src.db.database import Database
+    from src.pipeline import _load_recent_items_from_db
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        now = datetime.now(UTC)
+        recent = (now - timedelta(days=2)).isoformat()
+
+        await db.execute(
+            """INSERT INTO items (external_id, url, normalized_url, title,
+               score, fetched_at, published_at, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "bad-pub-1",
+                "https://example.com/bad-pub",
+                "https://example.com/bad-pub",
+                "Bad pub",
+                15,
+                recent,
+                "not-a-date",
+                '{"sources": [{"source_type": "rss", "source_name": "Blog"}]}',
+            ),
+        )
+
+        with caplog.at_level(logging.WARNING, logger="src.pipeline"):
+            items = await _load_recent_items_from_db(db, window_days=7)
+
+        urls = {i.url: i for i in items}
+        assert "https://example.com/bad-pub" in urls
+        assert urls["https://example.com/bad-pub"].published_at is None
+        assert any(
+            "published_at" in record.message and "bad-pub-1" in record.message
+            for record in caplog.records
+        )
+    finally:
+        await db.close()
+
+
+async def test_load_recent_items_skips_malformed_metadata(tmp_path, caplog):
+    import logging
+    from datetime import UTC, datetime, timedelta
+
+    from src.db.database import Database
+    from src.pipeline import _load_recent_items_from_db
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        now = datetime.now(UTC)
+        recent = (now - timedelta(days=2)).isoformat()
+
+        await db.execute(
+            """INSERT INTO items (external_id, url, normalized_url, title,
+               score, fetched_at, metadata) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "bad-meta-1",
+                "https://example.com/bad-meta",
+                "https://example.com/bad-meta",
+                "Bad meta",
+                25,
+                recent,
+                "{not json",
+            ),
+        )
+
+        with caplog.at_level(logging.WARNING, logger="src.pipeline"):
+            items = await _load_recent_items_from_db(db, window_days=7)
+
+        urls = [i.url for i in items]
+        assert "https://example.com/bad-meta" not in urls
+        assert any(
+            "metadata" in record.message and "bad-meta-1" in record.message
+            for record in caplog.records
+        )
+    finally:
+        await db.close()
