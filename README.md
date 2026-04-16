@@ -42,6 +42,19 @@ uvicorn src.main:app --port 8000
 
 Each digest defines its sources (subreddits, HN filters, RSS feeds), schedule, and LLM prompt. See the included `ux-tech` digest as an example.
 
+## Debug
+
+Hidden page listing every fetched item with scores and source metadata:
+
+```
+GET /debug/items?days=7&source=x
+```
+
+- `days` — `fetched_at` lookback window (default `7`)
+- `source` — filter by `source_type`: `x`, `reddit`, `hackernews`, `rss`, `medium` (optional)
+
+Not linked from navigation — open the URL directly after a pipeline run.
+
 ## Commands
 
 ```bash
