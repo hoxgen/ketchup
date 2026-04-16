@@ -27,6 +27,7 @@ digests:
     name: "UX & AI Weekly"
     language: en
     schedule: "weekly:sunday:20:00"
+    description: "Weekly signal for UX/UI designers: research, design systems, AI tooling, and the craft shaping interfaces right now."
     max_items: 12
     sources:
       reddit:

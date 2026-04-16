@@ -28,7 +28,6 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 
 - Merge items that discuss the same topic from different sources into one entry
 - Group selected items into 3–4 thematic sections
-- Pick 8–12 honorable mentions from remaining items
 - Output language: English
 - Tone: informative, concise, no hype. "X released Y" not "X just dropped a GAME-CHANGING Y"
 - Summaries must add value beyond the headline — explain what happened and why it matters for designers
@@ -37,15 +36,37 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 - `source_name` must be the actual publication or community name from the input data (e.g. "Smashing Magazine", "Nielsen Norman Group", "r/userexperience", "Hacker News", "UX Collective", "CSS-Tricks"). Never use generic "rss" or "medium" as source_name.
 - **Reject explicitly:** general programming news unrelated to design, marketing/growth content, HR/career fluff, articles under 3 min read with no original insight
 
+### Source diversity (hard requirements)
+
+- Look across `source_type` values in the input. If the pool contains items from `reddit` or `hackernews`, **at least 2 of your final `sections` picks MUST come from `reddit` or `hackernews` combined**. Community discussions are signal, not noise.
+- No more than **4 picks from any single RSS source** across `sections` + `honorable_mentions` combined. If UX Collective has 8 eligible items, pick your 3–4 best and drop the rest.
+- Prefer picks that reference multiple sources in `metadata.sources` (cross-source validation) over single-source items of equal quality.
+
+### `why_it_matters` quality bar (strict)
+
+`why_it_matters` must contain a **specific, non-obvious insight** about why this matters for a practicing designer. If the best you can write is a rephrasing of the summary or a tautology ("improving X will improve X"), **omit the field entirely** rather than fill it with filler. Examples:
+
+- ❌ "Improving login UX leads to better retention." (tautology)
+- ❌ "This article discusses important accessibility considerations." (meta-summary)
+- ✅ "Screen-reader users skip forms with placeholder-only labels 3× more often — pattern to audit in your login flow."
+- ✅ "Reframes design critique as a knowledge-sharing practice; useful if your team's reviews devolve into approval gates."
+
+### Honorable mentions
+
+- Pick **exactly 9** items. If fewer than 9 high-quality leftovers remain, include as many as you can — never pad with low-quality items.
+- **Max 2 items from any single RSS source** in this list. Spread across publications.
+- Short headline + URL + platform only.
+
 ## Voices from X
 
-From items where `source_type == "x"`, produce a `voices_from_x` array (may be empty):
+From items where `source_type == "x"`, produce a `voices_from_x` array:
 
-- Select 8–12 items; hard cap at 12.
+- Select **exactly 6** items. If fewer than 6 eligible tweets exist in the pool, include as many as meet the bar — never pad.
 - Prefer tweets that express a viewpoint, insight, or new information over announcements or memes.
-- No more than 2 tweets per author (diversity).
+- **Diversity cap: max 2 tweets per author.** If you have 6 eligible tweets from 3 authors, that's fine; from 2 authors, drop one to respect the cap.
 - If a tweet effectively duplicates a story already in `sections` or `honorable_mentions`, drop it.
 - `tweet_text` must be the verbatim original (use the input `snippet`, not `title`).
+- `author_handle` must be just the username (e.g. `"lukew"`, not `"@lukew"`).
 - `context` must be ≤ 25 words and explain relevance, not summarize — the tweet speaks for itself.
 - `metrics.likes/reposts/replies` come from input `score` (likes), `metadata.retweet_count` (reposts), `comment_count` (replies).
 - Tweets can still appear in `sections` or `honorable_mentions` if they're central to a story, but should then NOT appear in `voices_from_x` (avoid duplication).
@@ -64,7 +85,7 @@ Return strictly valid JSON matching this schema:
         {
           "headline": "Max 150 chars",
           "summary": "300-1000 chars explaining what happened and what it means",
-          "why_it_matters": "Max 200 chars — specific relevance to UX/UI designers",
+          "why_it_matters": "Max 200 chars — specific relevance to UX/UI designers (omit if you can't write something non-obvious)",
           "tags": ["specific", "reusable", "tags"],
           "difficulty": "quick_read|deep_dive|technical|discussion",
           "sources": [

@@ -3,6 +3,9 @@
 <div class="digest-item" id="item-{{ section_index }}-{{ item_index }}">
     <h3 class="item-headline">
         <a href="{{ item.original_url }}">{{ item.headline }}</a>
+        {% if item.difficulty %}
+        <span class="difficulty-badge difficulty-{{ item.difficulty }}">{{ item.difficulty | replace('_', ' ') }}</span>
+        {% endif %}
     </h3>
 
     <div class="item-sources">
@@ -17,6 +20,8 @@
 
     <p class="item-summary">{{ item.summary }}</p>
 
+    {% if item.why_it_matters %}
     <p class="item-why"><strong>Why this matters:</strong> {{ item.why_it_matters }}</p>
+    {% endif %}
 </div>
 {% endmacro %}

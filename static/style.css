@@ -177,6 +177,14 @@ p {
   border-bottom: 1px solid var(--border);
 }
 
+.digest-description {
+  margin-top: var(--space-sm);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  max-width: 60ch;
+}
+
 .digest-date {
   margin-top: var(--space-xs);
   color: var(--text-muted);
@@ -248,6 +256,26 @@ p {
   color: var(--accent);
   text-decoration: none;
 }
+
+.difficulty-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: var(--space-xs);
+  padding: 2px 8px;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-muted);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  text-transform: lowercase;
+}
+
+.difficulty-quick_read { background-color: #e6f4ea; color: #1e6f3b; border-color: #bde0c8; }
+.difficulty-deep_dive { background-color: #eae4fb; color: #4a2fab; border-color: #c9bdee; }
+.difficulty-technical { background-color: #e8f0fe; color: #1a56a8; border-color: #bcd1f5; }
+.difficulty-discussion { background-color: #fdf0e6; color: #9a4a0f; border-color: #f0cfaf; }
 
 /* --- Source Badges ----------------------------------------- */
 
@@ -377,6 +405,29 @@ p {
   font-size: var(--text-xs);
   color: var(--text-muted);
   margin-top: 0;
+}
+
+.meta-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+  margin-top: var(--space-xs) !important;
+}
+
+.meta-label {
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.meta-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-muted);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
 
 .btn-epub {

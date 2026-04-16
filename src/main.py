@@ -211,6 +211,10 @@ async def get_digest(request: Request, digest_type: str, number: int):
     digest = dict(rows[0])
     digest["content"] = json.loads(digest["content"])
 
+    digest_config = (app_config.digests.get(digest_type) if app_config else None)
+    digest["description"] = digest_config.description if digest_config else None
+    digest["name"] = digest_config.name if digest_config else digest_type
+
     return templates.TemplateResponse(
         request, "digest.html", {"digest": digest, "feeds": _feeds(), "active_feed": digest_type}
     )

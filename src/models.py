@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 @dataclass
@@ -32,7 +32,7 @@ class DigestSource(BaseModel):
 class DigestItem(BaseModel):
     headline: str
     summary: str
-    why_it_matters: str
+    why_it_matters: str | None = None
     tags: list[str]
     difficulty: str  # "quick_read" | "deep_dive" | "technical" | "discussion"
     sources: list[DigestSource]
@@ -64,6 +64,11 @@ class TweetCard(BaseModel):
     tweet_url: str
     metrics: TweetMetrics
 
+    @field_validator("author_handle", mode="before")
+    @classmethod
+    def _strip_at(cls, v: str) -> str:
+        return v.lstrip("@") if isinstance(v, str) else v
+
 
 class DigestMeta(BaseModel):
     sources_processed: int
@@ -71,6 +76,8 @@ class DigestMeta(BaseModel):
     items_selected: int
     model: str
     generated_at: str
+    items_by_source: dict[str, int] = {}
+    selected_by_source: dict[str, int] = {}
 
 
 class DigestOutput(BaseModel):

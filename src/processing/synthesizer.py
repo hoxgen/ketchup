@@ -93,6 +93,22 @@ async def synthesize(
             digest.meta.items_fetched = len(items)
             digest.meta.items_selected = sum(len(section.items) for section in digest.sections)
 
+            items_by_source: dict[str, int] = {}
+            for it in items:
+                items_by_source[it.source_type] = items_by_source.get(it.source_type, 0) + 1
+            digest.meta.items_by_source = items_by_source
+
+            selected_by_source: dict[str, int] = {}
+            for section in digest.sections:
+                for digest_item in section.items:
+                    for src in digest_item.sources:
+                        selected_by_source[src.platform] = selected_by_source.get(src.platform, 0) + 1
+            for mention in digest.honorable_mentions:
+                selected_by_source[mention.platform] = selected_by_source.get(mention.platform, 0) + 1
+            if digest.voices_from_x:
+                selected_by_source["x"] = selected_by_source.get("x", 0) + len(digest.voices_from_x)
+            digest.meta.selected_by_source = selected_by_source
+
             logger.info(
                 "Digest generated: %d sections, %d items, %d honorable mentions",
                 len(digest.sections),

@@ -238,6 +238,19 @@ def test_digest_output_validates():
     assert digest.voices_from_x == []
 
 
+def test_tweet_card_strips_leading_at_from_handle():
+    from src.models import TweetCard
+    card = TweetCard(
+        tweet_text="x",
+        author_handle="@lukew",
+        author_name="Luke W",
+        context="y",
+        tweet_url="https://x.com/lukew/status/1",
+        metrics={"likes": 0, "reposts": 0, "replies": 0},
+    )
+    assert card.author_handle == "lukew"
+
+
 def test_digest_output_parses_voices_from_x():
     payload = {
         **VALID_DIGEST_JSON,

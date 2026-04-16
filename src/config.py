@@ -110,6 +110,7 @@ class DigestConfig(BaseModel):
     name: str
     language: str
     schedule: str
+    description: str | None = None
     max_items: int = 12
     sources: SourcesConfig
     llm: LLMConfig
