@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "components/item_card.html" import item_card %}
 
-{% block title %}Ketchup #{{ digest.number }} — {{ digest.digest_type }}{% endblock %}
+{% block title %}Ketchup #{{ digest.number }} — {{ digest.name or digest.digest_type }}{% endblock %}
 
 {% block content %}
 <article class="digest">
@@ -40,12 +40,13 @@
         <h2 class="section-title">Voices from X</h2>
         <div class="tweet-grid">
             {% for card in digest.content.voices_from_x %}
+            {% set handle = card.author_handle|replace('@', '') %}
             <article class="tweet-card">
                 <header class="tweet-head">
                     <span class="tweet-author">{{ card.author_name }}</span>
                     <a class="tweet-handle"
-                       href="https://x.com/{{ card.author_handle }}"
-                       target="_blank" rel="noopener">@{{ card.author_handle }}</a>
+                       href="https://x.com/{{ handle }}"
+                       target="_blank" rel="noopener">@{{ handle }}</a>
                 </header>
                 <p class="tweet-text">{{ card.tweet_text | nl2br }}</p>
                 <p class="tweet-context"><em>{{ card.context }}</em></p>
