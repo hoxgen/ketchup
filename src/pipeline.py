@@ -40,6 +40,8 @@ async def fetch_for_digest(
             fetcher = RedditFetcher(
                 subreddits=digest_config.sources.reddit.subreddits,
                 user_agent=settings.reddit_user_agent,
+                client_id=settings.reddit_client_id,
+                client_secret=settings.reddit_client_secret,
                 fetch_limit=digest_config.sources.reddit.fetch_limit,
                 window_days=window_days,
             )

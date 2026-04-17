@@ -39,6 +39,8 @@ async def main():
         fetcher = RedditFetcher(
             subreddits=digest.sources.reddit.subreddits,
             user_agent=settings.reddit_user_agent,
+            client_id=settings.reddit_client_id,
+            client_secret=settings.reddit_client_secret,
             fetch_limit=digest.sources.reddit.fetch_limit,
             window_days=app_config.window_days,
         )

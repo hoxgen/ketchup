@@ -29,7 +29,7 @@ Return strictly valid JSON matching this schema:
 
 ```json
 {
-  "intro": "2-3 sentences: what dominated, what surprised, what's gaining momentum",
+  "intro": "Single highly condensed paragraph (max 60 words). Short, punchy sentences, active voice. No fluff, no passive phrasing, no generic openings like 'This week's discussions focused on...'. Extract only core insights, definitive statements, actionable takeaways. Bold, dynamic, direct tone.",
   "sections": [
     {
       "title": "Section Name",

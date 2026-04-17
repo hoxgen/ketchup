@@ -3,7 +3,7 @@
    All values come from tokens.css — no magic numbers here.
    ============================================================ */
 
-@import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@800&family=Noto+Serif:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;700;800&family=Noto+Serif:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400&display=swap");
 @import url("/static/tokens.css");
 
 /* --- Reset & Base ------------------------------------------- */
@@ -73,7 +73,7 @@ main.container {
 }
 
 .site-title {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   color: var(--text);
@@ -83,12 +83,16 @@ main.container {
 
 .site-title:hover {
   text-decoration: none;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .site-header nav a {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
-  font-size: var(--text-sm);
 }
 
 .site-header nav a:hover {
@@ -186,9 +190,10 @@ p {
 }
 
 .digest-date {
-  margin-top: var(--space-xs);
-  color: var(--text-muted);
+  margin-top: 4px;
+  font-family: var(--font-serif);
   font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 /* --- Digest Intro ------------------------------------------- */

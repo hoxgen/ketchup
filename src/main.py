@@ -71,9 +71,10 @@ templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
-from src.publishing.html_generator import _nl2br, _urlhost
+from src.publishing.html_generator import _format_date_range, _nl2br, _urlhost
 templates.env.filters["urlhost"] = _urlhost
 templates.env.filters["nl2br"] = _nl2br
+templates.env.filters["format_date_range"] = _format_date_range
 
 
 def _feeds() -> list[dict]:

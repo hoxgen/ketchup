@@ -11,7 +11,6 @@ dependencies = [
     "feedparser>=6.0",
     "openai>=1.30",
     "aiosqlite>=0.20",
-    "python-telegram-bot>=21",
     "pydantic>=2.7",
     "pydantic-settings>=2.2",
     "pyyaml>=6.0",

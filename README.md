@@ -1,8 +1,8 @@
 # Ketchup
 
-AI-generated weekly news digests from community sources (Reddit, Hacker News, RSS).
+AI-generated weekly news digests from community sources (Reddit, Hacker News, RSS, Medium, X/Twitter).
 
-Fetches posts from configured sources, deduplicates by URL, sends them to an LLM for synthesis, and publishes a structured digest as a web page and static HTML.
+Fetches posts from configured sources, deduplicates by URL, scores them for relevance with a cheap LLM (triage), synthesizes the survivors into a structured digest, and publishes it as a web page and epub download.
 
 ## Quick Start
 
@@ -19,7 +19,7 @@ cp .env.example .env
 # Edit .env — set at minimum LLM_API_KEY (OpenAI key)
 
 # Generate a digest
-python scripts/run_pipeline.py --digest ux-tech
+python scripts/run_pipeline.py --digest design
 
 # View it
 uvicorn src.main:app --port 8000
@@ -40,7 +40,7 @@ uvicorn src.main:app --port 8000
 
 ### `config.yaml` — digest definitions
 
-Each digest defines its sources (subreddits, HN filters, RSS feeds), schedule, and LLM prompt. See the included `ux-tech` digest as an example.
+Each digest defines its sources (subreddits, HN filters, RSS feeds, Medium feeds, X handles/searches), schedule, and LLM prompts. See the included `design` digest as an example.
 
 Each digest can override the default lookback window:
 
@@ -114,12 +114,17 @@ src/
     reddit.py            # Reddit JSON API
     hackernews.py        # HN Algolia API
     rss.py               # RSS/Atom via feedparser
+    medium.py            # Medium RSS feeds
+    x.py                 # X/Twitter handles + searches
   processing/
     url_normalizer.py    # URL normalization for dedup
     aggregator.py        # Dedup + cross-source merge
+    triage.py            # Cheap LLM relevance scoring (1–5), filters before synth
     synthesizer.py       # OpenAI LLM synthesis
   publishing/
     html_generator.py    # Static HTML generation
+    epub_generator.py    # epub download per digest
+  scheduler.py           # Daily fetch + weekly synth background tasks
 
 templates/               # Jinja2 templates (base, digest, archive)
 static/                  # CSS + JS

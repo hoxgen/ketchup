@@ -6,17 +6,13 @@
 {% block content %}
 <article class="digest">
     <header class="digest-header">
-        <h1>Ketchup #{{ digest.number }} — {{ digest.name or digest.digest_type }}</h1>
-        {% if digest.description %}
-        <p class="digest-description">{{ digest.description }}</p>
-        {% endif %}
+        <h1>{{ digest.name or digest.digest_type }}</h1>
         <p class="digest-date">
             {% if digest.period_start and digest.period_end %}
-                {{ digest.period_start }} – {{ digest.period_end }}
+                {{ digest.period_start | format_date_range(digest.period_end) }}
             {% else %}
                 Week of {{ digest.period_end }}
             {% endif %}
-            {% if digest.created_at %}· fetched {{ digest.created_at[:10] }}{% endif %}
         </p>
     </header>
 
@@ -49,7 +45,6 @@
                        target="_blank" rel="noopener">@{{ handle }}</a>
                 </header>
                 <p class="tweet-text">{{ card.tweet_text | nl2br }}</p>
-                <p class="tweet-context"><em>{{ card.context }}</em></p>
                 <footer class="tweet-meta">
                     <span>♥ {{ card.metrics.likes }}</span>
                     <span>↻ {{ card.metrics.reposts }}</span>
@@ -69,7 +64,7 @@
             {% for mention in digest.content.honorable_mentions %}
             <li>
                 <a href="{{ mention.url }}" target="_blank" rel="noopener">{{ mention.headline }}</a>
-                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.platform | urlhost if mention.platform.startswith('http') else mention.platform | capitalize }}</a>
+                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.url | urlhost if mention.platform | lower == 'rss' else mention.platform | capitalize }}</a>
             </li>
             {% endfor %}
         </ul>

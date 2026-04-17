@@ -43,14 +43,16 @@ digests:
         min_points: 15            # triage handles relevance, threshold is just noise floor
         hits_per_page: 100
         searches:
-          - { query: "figma", min_points: 5 }
-          - { query: "design tool", min_points: 5 }
-          - { query: "ux design", min_points: 5 }
-          - { query: "design system", min_points: 5 }
-          - { query: "accessibility", min_points: 8 }
-          - { query: "css", min_points: 10 }
-          - { query: "prototyping", min_points: 5 }
-          - { query: "usability", min_points: 5 }
+          # Generic queries — higher floor to filter out weak Show HN / self-promo
+          - { query: "figma", min_points: 20 }
+          - { query: "design tool", min_points: 20 }
+          - { query: "ux design", min_points: 20 }
+          - { query: "design system", min_points: 20 }
+          - { query: "accessibility", min_points: 20 }
+          - { query: "css", min_points: 20 }
+          - { query: "prototyping", min_points: 20 }
+          - { query: "usability", min_points: 20 }
+          # Niche queries — low floor is fine, little spam risk
           - { query: "design skills", min_points: 3 }
           - { query: "paper.design OR pencil.dev", min_points: 3 }
           - { query: "Agent-Driven Interfaces OR A2UI", min_points: 3 }

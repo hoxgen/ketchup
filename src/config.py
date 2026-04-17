@@ -14,9 +14,8 @@ class AppSettings(BaseSettings):
     llm_api_key: str = ""
 
     reddit_user_agent: str = "ketchup/0.1"
-
-    telegram_bot_token: str = ""
-    telegram_channel_id: str = ""
+    reddit_client_id: str = ""
+    reddit_client_secret: str = ""
 
     twitter_auth_token: str = ""
     twitter_ct0: str = ""
