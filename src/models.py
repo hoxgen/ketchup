@@ -17,6 +17,7 @@ class RawItem:
     published_at: datetime | None = None
     snippet: str | None = None
     content: str | None = None  # full article text (feed or scraped), plain text
+    abstract: str | None = None  # short summary of content by the local model
     discussion_url: str | None = None
     metadata: dict = field(default_factory=dict)
 
@@ -49,6 +50,7 @@ class HonorableMention(BaseModel):
     headline: str
     url: str
     platform: str
+    abstract: str | None = None  # from the local abstract model, when the article text was read
 
 
 class TweetMetrics(BaseModel):

@@ -9,6 +9,7 @@ digests:
   design:
     name: "UX & AI Weekly"
     language: en
+    translations: [cs]          # each digest is also stored in Czech (UI switch EN · CS)
     schedule: "weekly:sunday:20:00"
     description: "Weekly signal for UX/UI designers: research, design systems, AI tooling, and the craft shaping interfaces right now."
     max_items: 12
@@ -128,3 +129,7 @@ digests:
       triage_model: gpt-5.4-mini   # cheap model is fine for 1-5 scoring
       triage_min_relevance: 2
       triage_min_pass: 25
+      # translate_model: gpt-5.5  # default: LLM_MODEL
+      abstracts:                  # local model via Ollama; skipped when it is not running
+        model: gemma3:4b
+        max_items: 30

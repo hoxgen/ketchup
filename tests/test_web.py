@@ -136,3 +136,57 @@ async def test_archive_empty(tmp_path, monkeypatch):
         assert r.status_code == 200
         assert "No digests yet" in r.text
     await empty_db.close()
+
+
+async def _add_czech(test_db):
+    cs = json.loads(json.dumps(SAMPLE_CONTENT))
+    cs["intro"] = "Tento týden ovládl vývoj AI."
+    cs["sections"][0]["items"][0]["why_it_matters"] = "Menší modely dohánějí větší."
+    await test_db.execute(
+        "UPDATE digests SET translations = ? WHERE number = 1", (json.dumps({"cs": cs}),)
+    )
+
+
+async def test_language_switch_shows_czech_and_remembers_it(client, test_db):
+    await _add_czech(test_db)
+    resp = await client.get("/ux-tech/1?lang=cs")
+    assert resp.status_code == 200
+    assert '<html lang="cs">' in resp.text
+    assert "Tento týden ovládl vývoj AI." in resp.text
+    assert "Proč na tom záleží:" in resp.text
+    assert "do hloubky" in resp.text  # difficulty badge
+    assert "20.–27. března 2026" in resp.text
+    assert resp.cookies.get("lang") == "cs"
+
+    # Next page without ?lang uses the cookie.
+    client.cookies.set("lang", "cs")
+    resp = await client.get("/ux-tech/1")
+    assert "Tento týden ovládl vývoj AI." in resp.text
+    assert 'href="/ux-tech/1?lang=en"' in resp.text
+
+
+async def test_missing_translation_falls_back_to_english_with_notice(client):
+    resp = await client.get("/ux-tech/1?lang=cs")
+    assert "This week was dominated by AI developments." in resp.text
+    assert "nemá český překlad" in resp.text
+
+
+async def test_english_is_default(client, test_db):
+    await _add_czech(test_db)
+    resp = await client.get("/ux-tech/1")
+    assert '<html lang="en">' in resp.text
+    assert "This week was dominated by AI developments." in resp.text
+    assert "notice" not in resp.text
+
+
+async def test_czech_epub(client, test_db):
+    await _add_czech(test_db)
+    resp = await client.get("/ux-tech/1/epub?lang=cs")
+    assert resp.status_code == 200
+    assert "ketchup-ux-tech-1-cs.epub" in resp.headers["content-disposition"]
+
+
+async def test_archive_in_czech_uses_plural(client):
+    resp = await client.get("/archive?feed=ux-tech&lang=cs")
+    assert "<h1>Archiv</h1>" in resp.text
+    assert "1 článek" in resp.text

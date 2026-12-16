@@ -82,3 +82,15 @@ def test_generate_epub_filename():
     from src.publishing.epub_generator import epub_filename
 
     assert epub_filename("design", 7) == "ketchup-design-7.epub"
+
+
+def test_czech_strings_and_filename():
+    from src.i18n import format_date_range
+    from src.publishing.epub_generator import epub_filename
+
+    assert epub_filename("design", 3, "cs") == "ketchup-design-3-cs.epub"
+    assert epub_filename("design", 3) == "ketchup-design-3.epub"
+    assert format_date_range("2026-11-30", "2026-12-07", "cs") == "30. listopadu – 7. prosince 2026"
+    assert (
+        format_date_range("2026-12-28", "2027-01-04", "cs") == "28. prosince 2026 – 4. ledna 2027"
+    )

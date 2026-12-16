@@ -3,6 +3,8 @@ import logging
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
+from openai import AsyncOpenAI
+
 from src.config import AppSettings, DigestConfig
 from src.db.database import Database
 from src.fetchers.bluesky import BlueskyFetcher
@@ -10,11 +12,13 @@ from src.fetchers.hackernews import HackerNewsFetcher
 from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.fetchers.x import XFetcher
-from src.models import RawItem
+from src.models import DigestOutput, RawItem
+from src.processing.abstracts import add_abstracts
 from src.processing.aggregator import aggregate
 from src.processing.fulltext import enrich_with_fulltext
 from src.processing.llm import make_client
 from src.processing.synthesizer import synthesize
+from src.processing.translator import translate_digest
 from src.processing.triage import triage_items
 from src.scheduler import mark_fetch_run
 
@@ -139,11 +143,36 @@ async def load_recent_items(db: Database, window_days: int) -> list[RawItem]:
                 published_at=published_at,
                 snippet=row["snippet"],
                 content=row["content"],
+                abstract=row["abstract"],
                 discussion_url=primary.get("discussion_url"),
                 metadata=meta,
             )
         )
     return items
+
+
+async def translate_all(
+    digest: DigestOutput,
+    digest_config: DigestConfig,
+    settings: AppSettings,
+    client: AsyncOpenAI,
+) -> dict[str, dict]:
+    """Translations of the digest, {lang: content}. A failed language is left out."""
+    out = {}
+    for lang in digest_config.translations:
+        try:
+            translated = await translate_digest(
+                digest,
+                lang,
+                client,
+                model=digest_config.llm.translate_model or settings.llm_model,
+                prompt_file=digest_config.llm.translate_prompt_file,
+            )
+        except Exception:
+            logger.exception("Translation to %s failed; the digest is stored without it", lang)
+            continue
+        out[lang] = translated.model_dump(mode="json")
+    return out
 
 
 async def run_digest_pipeline(
@@ -185,6 +214,8 @@ async def run_digest_pipeline(
         )
     candidates = candidates[: digest_config.max_items * 4]
     await enrich_with_fulltext(candidates, db, settings.user_agent)
+    if llm.abstracts:
+        await add_abstracts(candidates, db, llm.abstracts)
 
     digest_output = await synthesize(
         items=candidates,
@@ -196,6 +227,7 @@ async def run_digest_pipeline(
     meta.items_fetched = len(pool)
     meta.sources_processed = len({i.source_name for i in pool})
     meta.items_by_source = dict(Counter(i.source_type for i in pool))
+    translations = await translate_all(digest_output, digest_config, settings, client)
 
     rows = await db.execute_fetchall(
         "SELECT COALESCE(MAX(number), 0) AS max_num FROM digests WHERE digest_type = ?",
@@ -205,8 +237,8 @@ async def run_digest_pipeline(
     now = datetime.now(UTC)
     await db.execute(
         """INSERT INTO digests (digest_type, number, period_start, period_end, intro, content,
-           llm_model, items_fetched, items_selected, published_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           translations, llm_model, items_fetched, items_selected, published_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             digest_id,
             number,
@@ -214,6 +246,7 @@ async def run_digest_pipeline(
             now.strftime("%Y-%m-%d"),
             digest_output.intro,
             digest_output.model_dump_json(),
+            json.dumps(translations) if translations else None,
             settings.llm_model,
             len(pool),
             meta.items_selected,

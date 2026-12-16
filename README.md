@@ -85,3 +85,17 @@ Set `triage_model` in `config.yaml` to the same local model, or remove it.
 uv run pytest
 uv run ruff check . && uv run ruff format .
 ```
+
+## Czech and local abstracts
+
+Each digest is also stored in the languages listed under `translations` in `config.yaml`
+(now `cs`); the header switch EN · CS picks one and remembers it in a cookie. Translation
+uses `LLM_MODEL` unless `llm.translate_model` is set. Re-translate an issue with
+`scripts/run_pipeline.py -d design --translate 3`.
+
+Article abstracts come from a local model through Ollama (`llm.abstracts` in `config.yaml`,
+default `gemma3:4b`). The binary sits in `~/.local/opt/ollama` (CPU-only: the CUDA
+libraries are removed), models on `/mnt/fast/src/.ollama-models`, service
+`deploy/ollama.service` (copy to `~/.config/systemd/user/`). When the server is down the
+step is skipped.
+

@@ -100,6 +100,29 @@ main.container {
   text-decoration: none;
 }
 
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+/* Language switch: same look as nav links, current language in text colour */
+.lang-switch {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.site-header .lang-switch a {
+  padding: var(--space-xs);
+  min-width: 24px;
+  text-align: center;
+}
+
+.site-header .lang-switch a[aria-current] {
+  color: var(--text);
+  border-bottom: 2px solid var(--accent);
+}
+
 /* --- Feed Tabs --------------------------------------------- */
 
 .feed-tabs {
@@ -372,11 +395,20 @@ p {
 
 .honorable-mentions li {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-sm);
   font-size: var(--text-sm);
   padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--border);
+}
+
+.mention-abstract {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: var(--space-md);
+  color: var(--text-muted);
+  line-height: var(--leading-normal);
 }
 
 .honorable-mentions li:last-child {
@@ -493,6 +525,15 @@ p {
 .archive-meta {
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+.notice {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border-left: 2px solid var(--border);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-lg);
 }
 
 .empty-state {

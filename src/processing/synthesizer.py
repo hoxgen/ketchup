@@ -88,6 +88,8 @@ def _serialize_items(items: list[RawItem]) -> str:
             "snippet": item.snippet,
             "published_at": item.published_at.isoformat() if item.published_at else None,
         }
+        if item.abstract:
+            entry["abstract"] = item.abstract
         if item.content:
             entry["content"] = item.content[:CONTENT_CHARS]
         if item.source_type in SOCIAL:
@@ -205,7 +207,12 @@ def build_digest(llm: LLMDigest, items: list[RawItem]) -> DigestOutput:
         per_source[item.source_name] += 1
         used.add(m.item_id)
         mentions.append(
-            HonorableMention(headline=m.headline, url=item.url, platform=item.source_type)
+            HonorableMention(
+                headline=m.headline,
+                url=item.url,
+                platform=item.source_type,
+                abstract=item.abstract,
+            )
         )
         if len(mentions) == MAX_MENTIONS:
             break

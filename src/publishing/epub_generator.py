@@ -3,11 +3,13 @@ from html import escape
 
 from ebooklib import epub
 
+from src.i18n import STRINGS
 from src.models import DigestOutput
 
 
-def epub_filename(digest_type: str, number: int) -> str:
-    return f"ketchup-{digest_type}-{number}.epub"
+def epub_filename(digest_type: str, number: int, language: str = "en") -> str:
+    suffix = "" if language == "en" else f"-{language}"
+    return f"ketchup-{digest_type}-{number}{suffix}.epub"
 
 
 def _e(text: object) -> str:
@@ -36,15 +38,16 @@ def generate_epub(
         book.add_item(ch)
         chapters.append(ch)
 
+    t = STRINGS.get(language, STRINGS["en"])
     meta = digest.meta
     add_chapter(
-        "Introduction",
+        t["intro"],
         "intro.xhtml",
         f"<h1>Ketchup #{number}</h1>"
-        f"<p><em>Week of {_e(period_end)}</em></p>"
+        f"<p><em>{t['week_of']} {_e(period_end)}</em></p>"
         f"<p>{_e(digest.intro)}</p>"
-        f"<p>Sources: {meta.sources_processed} · Items fetched: {meta.items_fetched} · "
-        f"Selected: {meta.items_selected} · Model: {_e(meta.model)}</p>",
+        f"<p>{t['sources']}: {meta.sources_processed} · {meta.items_fetched} {t['fetched_n']} · "
+        f"{meta.items_selected} {t['selected_n']} · {t['model']}: {_e(meta.model)}</p>",
     )
 
     for i, section in enumerate(digest.sections):
@@ -57,8 +60,12 @@ def generate_epub(
                 "<article>"
                 f'<h2><a href="{_e(item.original_url)}">{_e(item.headline)}</a></h2>'
                 f"<p>{_e(item.summary)}</p>"
-                f"<p><em>Why it matters:</em> {_e(item.why_it_matters)}</p>"
-                f"<p>{sources_html}</p>"
+                + (
+                    f"<p><em>{t['why']}</em> {_e(item.why_it_matters)}</p>"
+                    if item.why_it_matters
+                    else ""
+                )
+                + f"<p>{sources_html}</p>"
                 "</article>"
             )
         add_chapter(
@@ -67,13 +74,15 @@ def generate_epub(
 
     if digest.honorable_mentions:
         mentions = "".join(
-            f'<li><a href="{_e(m.url)}">{_e(m.headline)}</a> <em>({_e(m.platform)})</em></li>'
+            f'<li><a href="{_e(m.url)}">{_e(m.headline)}</a> <em>({_e(m.platform)})</em>'
+            + (f"<br>{_e(m.abstract)}" if m.abstract else "")
+            + "</li>"
             for m in digest.honorable_mentions
         )
         add_chapter(
-            "Honorable Mentions",
+            t["mentions"],
             "mentions.xhtml",
-            f"<h1>Honorable Mentions</h1><ul>{mentions}</ul>",
+            f"<h1>{t['mentions']}</h1><ul>{mentions}</ul>",
         )
 
     book.toc = tuple(chapters)
