@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from openai import AsyncOpenAI  # noqa: E402
 
-from src.config import AppSettings, load_digest_configs  # noqa: E402
+from src.config import AbstractsConfig, AppSettings, load_digest_configs  # noqa: E402
 from src.db.database import Database  # noqa: E402
 from src.models import DigestOutput  # noqa: E402
 from src.pipeline import (  # noqa: E402
@@ -33,7 +33,9 @@ from src.pipeline import (  # noqa: E402
     translate_all,
 )
 from src.processing.abstracts import abstract_for, add_abstracts, make_local_client  # noqa: E402
+from src.processing.fulltext import enrich_with_fulltext  # noqa: E402
 from src.processing.llm import make_client  # noqa: E402
+from src.processing.local_variant import rewrite_with_model  # noqa: E402
 from src.processing.translator import translate_digest  # noqa: E402
 from src.processing.url_normalizer import normalize_url  # noqa: E402
 from src.scheduler import is_digest_due, is_fetch_due  # noqa: E402
@@ -59,7 +61,13 @@ async def main() -> int:
         metavar="NUMBER",
         help="Add local-model abstracts to honorable mentions of an existing issue.",
     )
-    parser.add_argument("--model", help="With --translate: model of an extra variant.")
+    parser.add_argument(
+        "--rewrite",
+        type=int,
+        metavar="NUMBER",
+        help="With --model: variant of an issue with summaries and abstracts by that model.",
+    )
+    parser.add_argument("--model", help="With --translate/--rewrite: model of the variant.")
     parser.add_argument(
         "--base-url", help="With --model: OpenAI-compatible server, e.g. Ollama's /v1."
     )
@@ -67,8 +75,10 @@ async def main() -> int:
         "--chunk", type=int, default=12, help="With --model: texts per request (default 12)."
     )
     args = parser.parse_args()
-    if (args.translate or args.abstracts) and not args.digest:
-        parser.error("--translate and --abstracts need --digest")
+    if (args.translate or args.abstracts or args.rewrite) and not args.digest:
+        parser.error("--translate, --abstracts and --rewrite need --digest")
+    if args.rewrite and not args.model:
+        parser.error("--rewrite needs --model")
 
     settings = AppSettings()
     app_config = load_digest_configs(settings.config_path)
@@ -91,6 +101,8 @@ async def main() -> int:
     await db.initialize()
     failed = False
     try:
+        if args.rewrite:
+            return await rewrite_existing(args, digests, settings, db)
         if args.abstracts:
             return await abstracts_existing(args, digests, db)
         if args.translate:
@@ -122,6 +134,56 @@ async def main() -> int:
     finally:
         await db.close()
     return 1 if failed else 0
+
+
+async def _items_for(db, urls: list[str]) -> list:
+    out, seen = [], set()
+    for url in urls:
+        norm = normalize_url(url)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        rows = await db.execute_fetchall("SELECT * FROM items WHERE normalized_url = ?", (norm,))
+        if rows and (item := row_to_item(rows[0])):
+            out.append(item)
+    return out
+
+
+async def rewrite_existing(args, digests, settings, db) -> int:
+    """Variant en@<model>: same selection and headlines, texts by the local model."""
+    digest_id, number = args.digest, args.rewrite
+    base = digests[digest_id].llm.abstracts or AbstractsConfig()
+    config = base.model_copy(
+        update={"model": args.model, **({"base_url": args.base_url} if args.base_url else {})}
+    )
+    rows = await db.execute_fetchall(
+        "SELECT content, translations FROM digests WHERE digest_type = ? AND number = ?",
+        (digest_id, number),
+    )
+    if not rows:
+        logger.error("Digest '%s' #%d not found", digest_id, number)
+        return 1
+    digest = DigestOutput.model_validate_json(rows[0]["content"])
+
+    sources_by_entry = {}
+    for si, section in enumerate(digest.sections):
+        for ii, item in enumerate(section.items):
+            urls = [item.original_url] + [s.url for s in item.sources]
+            sources_by_entry[f"s{si}.i{ii}"] = await _items_for(db, urls)
+    for mi, mention in enumerate(digest.honorable_mentions):
+        sources_by_entry[f"m{mi}"] = await _items_for(db, [mention.url])
+    all_items = [it for items in sources_by_entry.values() for it in items]
+    await enrich_with_fulltext(all_items, db, settings.user_agent)
+
+    variant = await rewrite_with_model(digest, sources_by_entry, config)
+    translations = json.loads(rows[0]["translations"] or "{}")
+    translations[f"en@{args.model}"] = variant.model_dump(mode="json")
+    await db.execute(
+        "UPDATE digests SET translations = ? WHERE digest_type = ? AND number = ?",
+        (json.dumps(translations), digest_id, number),
+    )
+    logger.info("Digest '%s' #%d: variant en@%s stored", digest_id, number, args.model)
+    return 0
 
 
 async def abstracts_existing(args, digests, db) -> int:
