@@ -58,3 +58,11 @@ async def test_writes_and_reuses_abstracts(db):
     with patch.object(abstracts, "_server_up", AsyncMock(side_effect=AssertionError)):
         await abstracts.add_abstracts(again, db, AbstractsConfig())  # from DB, no server call
     assert again[0].abstract == by_url["https://b/1"].abstract
+
+
+def test_clean_strips_preamble_and_markdown():
+    from src.processing.abstracts import _clean
+
+    raw = "Here’s a 2-3 sentence abstract of the article for a UX designer: **Debugging** on devices matters."
+    assert _clean(raw) == "Debugging on devices matters."
+    assert _clean("Figma: agents drift.") == "Figma: agents drift."
