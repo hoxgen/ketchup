@@ -5,7 +5,6 @@ Description=Ketchup: generate digests that are due
 Type=oneshot
 WorkingDirectory=%h/apps/ketchup
 EnvironmentFile=%h/.config/ketchup/env
-Environment=DATABASE_PATH=%h/.local/share/ketchup/ketchup.db
 ExecStart=%h/apps/ketchup/.venv/bin/python scripts/run_pipeline.py
 TimeoutStartSec=1h
 NoNewPrivileges=true

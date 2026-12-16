@@ -21,8 +21,11 @@ fi
 mkdir -p "$DATA_DIR" "$(dirname "$ENV_FILE")" "$UNIT_DIR"
 if [ ! -f "$ENV_FILE" ]; then
     install -m 600 "$APP_DIR/.env.example" "$ENV_FILE"
+    echo "DATABASE_PATH=$DATA_DIR/ketchup.db" >> "$ENV_FILE"
     echo "Created $ENV_FILE: put your LLM_API_KEY there."
 fi
+# Manual runs in $APP_DIR read the same settings as the services.
+ln -sfn "$ENV_FILE" "$APP_DIR/.env"
 
 cp "$APP_DIR"/deploy/ketchup-{web.service,digest.service,digest.timer} "$UNIT_DIR/"
 systemctl --user daemon-reload
