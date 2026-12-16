@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS items (
     fetched_at DATETIME,
     snippet TEXT,
     content TEXT,
+    abstract TEXT,
     metadata TEXT DEFAULT '{}'
 );
 
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS digests (
     period_end DATE,
     intro TEXT,
     content TEXT,
+    translations TEXT,
     llm_model TEXT,
     llm_tokens_in INTEGER,
     llm_tokens_out INTEGER,
@@ -46,4 +48,6 @@ CREATE TABLE IF NOT EXISTS fetch_runs (
 # (table, column, type) added to existing databases at startup
 ADDED_COLUMNS = [
     ("items", "content", "TEXT"),
+    ("items", "abstract", "TEXT"),
+    ("digests", "translations", "TEXT"),  # JSON {lang: DigestOutput}
 ]

@@ -106,12 +106,25 @@ class SourcesConfig(BaseModel):
     bluesky: BlueskySourceConfig | None = None
 
 
+class AbstractsConfig(BaseModel):
+    """Article abstracts by a local model (Ollama). Skipped when the server is not running."""
+
+    base_url: str = "http://127.0.0.1:11434/v1"
+    model: str = "gemma3:4b"
+    prompt_file: str = "prompts/abstract.md"
+    max_items: int = 30  # per run; CPU-only inference takes ~30-60 s an article
+    timeout: float = 300.0
+
+
 class LLMConfig(BaseModel):
     system_prompt_file: str
     triage_prompt_file: str | None = None
     triage_model: str | None = None  # overrides AppSettings.llm_model for triage only
     triage_min_relevance: int = 3
     triage_min_pass: int = 20
+    translate_prompt_file: str = "prompts/translate.md"
+    translate_model: str | None = None  # defaults to AppSettings.llm_model
+    abstracts: AbstractsConfig | None = None
 
 
 class DigestConfig(BaseModel):
@@ -121,6 +134,7 @@ class DigestConfig(BaseModel):
     description: str | None = None
     window_days: int | None = Field(default=None, ge=1, le=90)
     max_items: int = 12
+    translations: list[str] = []  # extra languages of each digest, e.g. ["cs"]
     sources: SourcesConfig
     llm: LLMConfig
 

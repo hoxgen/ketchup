@@ -1,0 +1,100 @@
+"""Short abstracts of article text by a local model (Ollama, OpenAI-compatible API).
+
+Runs on CPU, one article at a time, so it is limited to the best candidates and the
+result is stored in items.abstract and reused. If the server is not running (e.g. its
+disk is not mounted), the step is skipped and the digest is built without abstracts.
+"""
+
+import logging
+import re
+import time
+
+import httpx
+from openai import APIConnectionError, APIError, AsyncOpenAI
+
+from src.config import AbstractsConfig
+from src.db.database import Database
+from src.models import RawItem
+from src.processing.llm import load_prompt
+from src.processing.url_normalizer import normalize_url
+
+logger = logging.getLogger(__name__)
+
+INPUT_CHARS = 6000  # ~1,500 tokens: prompt processing on CPU runs ~60 tokens/s
+MIN_ABSTRACT_CHARS = 80
+
+
+async def _server_up(base_url: str) -> bool:
+    root = base_url.removesuffix("/").removesuffix("/v1")
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            return (await client.get(root)).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def _clean(text: str) -> str:
+    text = re.sub(r"[*_#`]+", "", text)  # small models add markdown despite the prompt
+    return re.sub(r"\s+", " ", text).strip()
+
+
+async def add_abstracts(items: list[RawItem], db: Database, config: AbstractsConfig) -> None:
+    """Fill item.abstract in place for items with article text, best first."""
+    todo = [it for it in items if it.content and not it.abstract]
+    if not todo:
+        return
+
+    urls = [normalize_url(it.url) for it in todo]
+    rows = await db.execute_fetchall(
+        f"SELECT normalized_url, abstract FROM items WHERE abstract IS NOT NULL "
+        f"AND normalized_url IN ({','.join('?' * len(urls))})",
+        tuple(urls),
+    )
+    stored = {r["normalized_url"]: r["abstract"] for r in rows}
+    missing = []
+    for it, url in zip(todo, urls, strict=True):
+        if url in stored:
+            it.abstract = stored[url]
+        else:
+            missing.append((it, url))
+    missing = missing[: config.max_items]
+    if not missing:
+        logger.info("Abstracts: %d from DB", len(stored))
+        return
+    if not await _server_up(config.base_url):
+        logger.warning("Abstracts: local LLM at %s not reachable, skipping", config.base_url)
+        return
+
+    client = AsyncOpenAI(base_url=config.base_url, api_key="ollama", timeout=config.timeout)
+    system_prompt = load_prompt(config.prompt_file)
+    started = time.monotonic()
+    done = 0
+    for it, url in missing:
+        try:
+            resp = await client.chat.completions.create(
+                model=config.model,
+                temperature=0.2,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": f"Title: {it.title}\n\n{it.content[:INPUT_CHARS]}"},
+                ],
+            )
+        except APIConnectionError as e:
+            logger.warning("Abstracts: server went away (%s), stopping", e)
+            break
+        except APIError as e:
+            logger.warning("Abstracts: failed for %s: %s", it.url, e)
+            continue
+        text = _clean(resp.choices[0].message.content or "")
+        if len(text) < MIN_ABSTRACT_CHARS:
+            continue
+        it.abstract = text
+        done += 1
+        await db.execute("UPDATE items SET abstract = ? WHERE normalized_url = ?", (text, url))
+    logger.info(
+        "Abstracts: %d from DB, %d new with %s in %.0f s",
+        len(stored),
+        done,
+        config.model,
+        time.monotonic() - started,
+    )

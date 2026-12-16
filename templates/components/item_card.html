@@ -1,10 +1,10 @@
 {# Digest item card — single source of truth for article rendering #}
-{% macro item_card(item, section_index, item_index) %}
+{% macro item_card(item, section_index, item_index, t) %}
 <div class="digest-item" id="item-{{ section_index }}-{{ item_index }}">
     <h3 class="item-headline">
         <a href="{{ item.original_url }}">{{ item.headline }}</a>
         {% if item.difficulty %}
-        <span class="difficulty-badge difficulty-{{ item.difficulty }}">{{ item.difficulty | replace('_', ' ') }}</span>
+        <span class="difficulty-badge difficulty-{{ item.difficulty }}">{{ t.difficulty.get(item.difficulty) or item.difficulty | replace('_', ' ') }}</span>
         {% endif %}
     </h3>
 
@@ -21,7 +21,7 @@
     <p class="item-summary">{{ item.summary }}</p>
 
     {% if item.why_it_matters %}
-    <p class="item-why"><strong>Why this matters:</strong> {{ item.why_it_matters }}</p>
+    <p class="item-why"><strong>{{ t.why }}</strong> {{ item.why_it_matters }}</p>
     {% endif %}
 </div>
 {% endmacro %}

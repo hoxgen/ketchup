@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}Ketchup — Archive{% endblock %}
+{% block title %}Ketchup — {{ t.archive }}{% endblock %}
 
 {% block content %}
 <div class="archive">
-    <h1>Archive</h1>
+    <h1>{{ t.archive }}</h1>
 
     {% if digests %}
     <ul class="archive-list">
@@ -14,13 +14,13 @@
                 Ketchup #{{ d.number }}
             </a>
             <span class="archive-meta">
-                {{ d.period_end }} · {{ d.items_selected }} articles
+                {{ d.period_end }} · {{ articles(d.items_selected or 0, lang) }}
             </span>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="empty-state">No digests yet.</p>
+    <p class="empty-state">{{ t.no_digests }}</p>
     {% endif %}
 </div>
 {% endblock %}

@@ -1,7 +1,6 @@
 import json
 import logging
 from contextlib import asynccontextmanager
-from datetime import date
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
@@ -12,6 +11,7 @@ from markupsafe import Markup, escape
 
 from src.config import ROOT, AppConfig, AppSettings, load_digest_configs
 from src.db.database import Database
+from src.i18n import LANGS, STRINGS, articles, format_date_range
 from src.models import DigestOutput
 from src.publishing.epub_generator import epub_filename, generate_epub
 
@@ -37,7 +37,37 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Ketchup", description="AI-generated news digests", lifespan=lifespan)
 
-templates = Jinja2Templates(directory=ROOT / "templates")
+LANG_COOKIE = "lang"
+
+
+def request_lang(request: Request) -> str:
+    """UI language: ?lang= wins and is remembered in a cookie, else the cookie, else English."""
+    for value in (request.query_params.get("lang"), request.cookies.get(LANG_COOKIE)):
+        if value in LANGS:
+            return value
+    return "en"
+
+
+@app.middleware("http")
+async def remember_lang(request: Request, call_next):
+    response = await call_next(request)
+    if request.query_params.get("lang") in LANGS:
+        response.set_cookie(
+            LANG_COOKIE, request.query_params["lang"], max_age=365 * 24 * 3600, samesite="lax"
+        )
+    return response
+
+
+def _i18n_context(request: Request) -> dict:
+    lang = request_lang(request)
+    return {
+        "lang": lang,
+        "t": STRINGS[lang],
+        "lang_urls": {code: f"{request.url.path}?lang={code}" for code in LANGS},
+    }
+
+
+templates = Jinja2Templates(directory=ROOT / "templates", context_processors=[_i18n_context])
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
@@ -50,22 +80,10 @@ def _nl2br(value: str) -> Markup:
     return Markup("<br>".join(escape(line) for line in (value or "").split("\n")))
 
 
-def _format_date_range(start: str, end: str) -> str:
-    """'Dec 9 – 16, 2026', 'Nov 30 – Dec 7, 2026', 'Dec 28, 2026 – Jan 4, 2027'."""
-    try:
-        s, e = date.fromisoformat(start), date.fromisoformat(end)
-    except (TypeError, ValueError):
-        return f"{start} – {end}"
-    if s.year != e.year:
-        return f"{s:%b} {s.day}, {s.year} – {e:%b} {e.day}, {e.year}"
-    if s.month != e.month:
-        return f"{s:%b} {s.day} – {e:%b} {e.day}, {e.year}"
-    return f"{s:%b} {s.day} – {e.day}, {e.year}"
-
-
 templates.env.filters["urlhost"] = _urlhost
 templates.env.filters["nl2br"] = _nl2br
-templates.env.filters["format_date_range"] = _format_date_range
+templates.env.filters["format_date_range"] = format_date_range
+templates.env.globals["articles"] = articles
 
 
 def _feeds() -> list[dict]:
@@ -119,17 +137,19 @@ async def get_latest_digest(request: Request, digest_type: str):
     return await get_digest(request, digest_type, rows[0]["number"])
 
 
-def _epub_response(row: dict) -> Response:
-    content = json.loads(row["content"])
+def _epub_response(row: dict, lang: str) -> Response:
+    content, missing = localized_content(row, lang)
+    if missing:
+        lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
     digest_output = DigestOutput(**content)
     epub_bytes = generate_epub(
         digest_type=row["digest_type"],
         number=row["number"],
         period_end=row["period_end"],
         digest=digest_output,
-        language=cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en",
+        language=lang,
     )
-    filename = epub_filename(row["digest_type"], row["number"])
+    filename = epub_filename(row["digest_type"], row["number"], lang)
     return Response(
         content=epub_bytes,
         media_type="application/epub+zip",
@@ -138,7 +158,7 @@ def _epub_response(row: dict) -> Response:
 
 
 @app.get("/{digest_type}/latest/epub")
-async def get_latest_epub(digest_type: str):
+async def get_latest_epub(request: Request, digest_type: str):
     """Download latest digest as epub."""
     rows = await db.execute_fetchall(
         "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
@@ -146,11 +166,11 @@ async def get_latest_epub(digest_type: str):
     )
     if not rows:
         raise HTTPException(status_code=404, detail="No digests found")
-    return _epub_response(dict(rows[0]))
+    return _epub_response(dict(rows[0]), request_lang(request))
 
 
 @app.get("/{digest_type}/{number}/epub")
-async def get_digest_epub(digest_type: str, number: int):
+async def get_digest_epub(request: Request, digest_type: str, number: int):
     """Download a specific digest as epub."""
     rows = await db.execute_fetchall(
         "SELECT * FROM digests WHERE digest_type = ? AND number = ?",
@@ -158,7 +178,7 @@ async def get_digest_epub(digest_type: str, number: int):
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Digest not found")
-    return _epub_response(dict(rows[0]))
+    return _epub_response(dict(rows[0]), request_lang(request))
 
 
 @app.get("/debug/items", response_class=HTMLResponse)
@@ -213,18 +233,39 @@ async def get_digest(request: Request, digest_type: str, number: int):
         raise HTTPException(status_code=404, detail="Digest not found")
 
     digest = dict(rows[0])
-    digest["content"] = json.loads(digest["content"])
+    lang = request_lang(request)
+    content, missing = localized_content(digest, lang)
+    digest["content"] = content
     cfg = app_config.digests.get(digest_type)
     digest["name"] = cfg.name if cfg else digest_type
     digest["description"] = cfg.description if cfg else None
 
     return templates.TemplateResponse(
-        request, "digest.html", {"digest": digest, "feeds": _feeds(), "active_feed": digest_type}
+        request,
+        "digest.html",
+        {
+            "digest": digest,
+            "feeds": _feeds(),
+            "active_feed": digest_type,
+            "missing_translation": missing,
+        },
     )
 
 
+def localized_content(row: dict, lang: str) -> tuple[dict, bool]:
+    """Digest content in the language, or the original. Second value: translation missing."""
+    original = json.loads(row["content"])
+    source_lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
+    if lang == source_lang:
+        return original, False
+    translations = json.loads(row.get("translations") or "{}")
+    if lang in translations:
+        return translations[lang], False
+    return original, True
+
+
 @app.get("/api/digest/{digest_type}/latest")
-async def api_latest_digest(digest_type: str):
+async def api_latest_digest(digest_type: str, lang: str | None = None):
     """Return latest digest as JSON."""
     rows = await db.execute_fetchall(
         "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
@@ -234,7 +275,8 @@ async def api_latest_digest(digest_type: str):
         raise HTTPException(status_code=404, detail="No digests found")
 
     digest = dict(rows[0])
-    digest["content"] = json.loads(digest["content"])
+    digest["content"], _ = localized_content(digest, lang or "en")
+    digest["translations"] = sorted(json.loads(digest.get("translations") or "{}"))
     return digest
 
 
