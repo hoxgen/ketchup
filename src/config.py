@@ -16,7 +16,7 @@ class AppSettings(BaseSettings):
     # (http://localhost:11434/v1), llama.cpp server, LM Studio, ...
     llm_base_url: str | None = None
     llm_api_key: str = ""
-    llm_model: str = "gpt-4.1"
+    llm_model: str = "gpt-5.5"
     llm_timeout: float = 600.0  # seconds; local models on CPU are slow
 
     # Reddit needs an OAuth app (script type); without it Reddit is skipped.

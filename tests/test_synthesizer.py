@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from src.models import DigestOutput, RawItem
-from src.processing.synthesizer import _serialize_items, synthesize
+from src.processing.synthesizer import LLMDigest, _serialize_items, build_digest, synthesize
 
 
 def _make_sample_items() -> list[RawItem]:
@@ -24,7 +24,12 @@ def _make_sample_items() -> list[RawItem]:
             metadata={
                 "sources": [
                     {"source_type": "hackernews", "source_name": "Hacker News", "score": 250},
-                    {"source_type": "rss", "source_name": "Some Blog", "score": None},
+                    {
+                        "source_type": "rss",
+                        "source_name": "Some Blog",
+                        "score": None,
+                        "discussion_url": None,
+                    },
                 ]
             },
         ),
@@ -83,15 +88,60 @@ VALID_DIGEST_JSON = {
 }
 
 
-def test_serialize_items():
-    items = _make_sample_items()
-    result = _serialize_items(items)
-    parsed = json.loads(result)
+LLM_JSON = {
+    "intro": "This week was dominated by AI developments.",
+    "sections": [
+        {
+            "title": "AI & LLM",
+            "items": [
+                {
+                    "headline": "Great Article About AI",
+                    "summary": "A detailed look at recent AI developments.",
+                    "why_it_matters": "AI is changing how we build products.",
+                    "tags": ["ai"],
+                    "difficulty": "deep_dive",
+                    "item_ids": [0],
+                }
+            ],
+        }
+    ],
+    "honorable_mentions": [{"headline": "Blog Post", "item_id": 1}],
+    "voices_from_x": [],
+}
 
-    assert len(parsed) == 2
-    assert parsed[0]["title"] == "Great Article About AI"
+
+def _client_returning(*contents: str) -> MagicMock:
+    responses = []
+    for content in contents:
+        r = MagicMock()
+        r.choices = [MagicMock(message=MagicMock(content=content))]
+        r.usage = MagicMock(prompt_tokens=100, completion_tokens=50)
+        responses.append(r)
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=responses)
+    return client
+
+
+def _tweet(i: int, handle: str) -> RawItem:
+    return RawItem(
+        source_type="x",
+        source_name=f"@{handle}",
+        external_id=str(i),
+        url=f"https://x.com/{handle}/status/{i}",
+        title="short",
+        score=10 * i,
+        comment_count=i,
+        author=f"@{handle}",
+        snippet=f"full tweet text {i}",
+        metadata={"author_handle": handle, "author_name": handle.title(), "retweet_count": i},
+    )
+
+
+def test_serialize_items():
+    parsed = json.loads(_serialize_items(_make_sample_items()))
+    assert [p["id"] for p in parsed] == [0, 1]
     assert parsed[0]["score"] == 250
-    assert "all_sources" in parsed[0]  # cross-source metadata included
+    assert parsed[0]["also_on"] == ["Some Blog"]  # cross-source info
     assert parsed[1]["score"] is None
 
 
@@ -99,121 +149,54 @@ def test_serialize_items_empty():
     assert _serialize_items([]) == "[]"
 
 
-async def test_synthesize_success(tmp_path):
-    # Write a prompt file
-    prompt_file = tmp_path / "test-prompt.md"
+async def test_synthesize_fills_facts_from_input(tmp_path):
+    prompt_file = tmp_path / "p.md"
     prompt_file.write_text("You are a test curator.")
+    client = _client_returning(json.dumps(LLM_JSON))
 
-    # Mock OpenAI response
-    mock_message = MagicMock()
-    mock_message.content = json.dumps(VALID_DIGEST_JSON)
+    result = await synthesize(
+        items=_make_sample_items(),
+        system_prompt_file=str(prompt_file),
+        client=client,
+        model="m",
+    )
 
-    mock_usage = MagicMock()
-    mock_usage.prompt_tokens = 1000
-    mock_usage.completion_tokens = 500
+    item = result.sections[0].items[0]
+    assert item.original_url == "https://example.com/article"
+    assert [s.source_name for s in item.sources] == ["Hacker News", "Some Blog"]
+    assert result.honorable_mentions[0].url == "https://blog.example.com/post"
+    assert result.honorable_mentions[0].platform == "rss"
+    assert result.meta.items_selected == 1
 
-    mock_choice = MagicMock()
-    mock_choice.message = mock_message
-
-    mock_response = MagicMock()
-    mock_response.choices = [mock_choice]
-    mock_response.usage = mock_usage
-
-    mock_create = AsyncMock(return_value=mock_response)
-
-    mock_client = MagicMock()
-    mock_client.chat.completions.create = mock_create
-    if True:
-        items = _make_sample_items()
-        result = await synthesize(
-            items=items,
-            system_prompt_file=str(prompt_file),
-            client=mock_client,
-            model="gpt-4o-mini",
-        )
-
-    assert isinstance(result, DigestOutput)
-    assert result.intro == "This week was dominated by AI developments."
-    assert len(result.sections) == 1
-    assert result.sections[0].title == "AI & LLM"
-    assert len(result.honorable_mentions) == 1
-
-    # Verify OpenAI was called correctly
-    mock_create.assert_called_once()
-    call_kwargs = mock_create.call_args.kwargs
-    assert call_kwargs["model"] == "gpt-4o-mini"
-    assert call_kwargs["temperature"] == 0.3
-    assert call_kwargs["response_format"] == {"type": "json_object"}
+    kwargs = client.chat.completions.create.call_args.kwargs
+    assert kwargs["response_format"]["type"] == "json_schema"
+    assert kwargs["response_format"]["json_schema"]["strict"] is True
 
 
 async def test_synthesize_retries_on_invalid_json(tmp_path):
-    prompt_file = tmp_path / "test-prompt.md"
-    prompt_file.write_text("You are a test curator.")
+    prompt_file = tmp_path / "p.md"
+    prompt_file.write_text("x")
+    client = _client_returning("not json {", json.dumps(LLM_JSON))
 
-    # First call returns invalid JSON, second returns valid
-    mock_message_bad = MagicMock()
-    mock_message_bad.content = "not valid json {"
-
-    mock_message_good = MagicMock()
-    mock_message_good.content = json.dumps(VALID_DIGEST_JSON)
-
-    mock_usage = MagicMock()
-    mock_usage.prompt_tokens = 1000
-    mock_usage.completion_tokens = 500
-
-    mock_response_bad = MagicMock()
-    mock_response_bad.choices = [MagicMock(message=mock_message_bad)]
-    mock_response_bad.usage = mock_usage
-
-    mock_response_good = MagicMock()
-    mock_response_good.choices = [MagicMock(message=mock_message_good)]
-    mock_response_good.usage = mock_usage
-
-    mock_create = AsyncMock(side_effect=[mock_response_bad, mock_response_good])
-
-    mock_client = MagicMock()
-    mock_client.chat.completions.create = mock_create
-    if True:
-        result = await synthesize(
-            items=_make_sample_items(),
-            system_prompt_file=str(prompt_file),
-            client=mock_client,
-            model="gpt-4o-mini",
-            max_retries=2,
-        )
-
+    result = await synthesize(
+        items=_make_sample_items(), system_prompt_file=str(prompt_file), client=client, model="m"
+    )
     assert isinstance(result, DigestOutput)
-    assert mock_create.call_count == 2
+    assert client.chat.completions.create.call_count == 2
 
 
 async def test_synthesize_fails_after_max_retries(tmp_path):
-    prompt_file = tmp_path / "test-prompt.md"
-    prompt_file.write_text("You are a test curator.")
+    prompt_file = tmp_path / "p.md"
+    prompt_file.write_text("x")
+    client = _client_returning("invalid", "invalid")
 
-    mock_message = MagicMock()
-    mock_message.content = "invalid json"
-
-    mock_usage = MagicMock()
-    mock_usage.prompt_tokens = 100
-    mock_usage.completion_tokens = 50
-
-    mock_response = MagicMock()
-    mock_response.choices = [MagicMock(message=mock_message)]
-    mock_response.usage = mock_usage
-
-    mock_create = AsyncMock(return_value=mock_response)
-
-    mock_client = MagicMock()
-    mock_client.chat.completions.create = mock_create
-    if True:
-        with pytest.raises(RuntimeError, match="LLM synthesis failed"):
-            await synthesize(
-                items=_make_sample_items(),
-                system_prompt_file=str(prompt_file),
-                client=mock_client,
-                model="gpt-4o-mini",
-                max_retries=2,
-            )
+    with pytest.raises(RuntimeError, match="LLM synthesis failed"):
+        await synthesize(
+            items=_make_sample_items(),
+            system_prompt_file=str(prompt_file),
+            client=client,
+            model="m",
+        )
 
 
 async def test_synthesize_missing_prompt_file():
@@ -222,8 +205,61 @@ async def test_synthesize_missing_prompt_file():
             items=_make_sample_items(),
             system_prompt_file="/nonexistent/prompt.md",
             client=MagicMock(),
-            model="gpt-4o-mini",
+            model="m",
         )
+
+
+async def test_retries_without_temperature_when_model_rejects_it(tmp_path):
+    import httpx
+    from openai import BadRequestError
+
+    prompt_file = tmp_path / "p.md"
+    prompt_file.write_text("x")
+    ok = next(_client_returning(json.dumps(LLM_JSON)).chat.completions.create.side_effect)
+    err = BadRequestError(
+        "Unsupported value: 'temperature'",
+        response=httpx.Response(400, request=httpx.Request("POST", "http://x")),
+        body=None,
+    )
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=[err, ok])
+
+    await synthesize(
+        items=_make_sample_items(), system_prompt_file=str(prompt_file), client=client, model="m"
+    )
+    assert "temperature" not in client.chat.completions.create.call_args.kwargs
+
+
+def test_build_digest_enforces_rules():
+    items = [_tweet(i, "emollick") for i in range(3)] + [_tweet(3, "lukew")]
+    llm = LLMDigest(
+        intro="i",
+        sections=[
+            {
+                "title": "S",
+                "items": [
+                    {
+                        "headline": "h",
+                        "summary": "s",
+                        "why_it_matters": None,
+                        "tags": [],
+                        "difficulty": "quick_read",
+                        "item_ids": [99],  # unknown id: item dropped, section dropped
+                    }
+                ],
+            }
+        ],
+        honorable_mentions=[],
+        voices_from_x=[{"item_id": i, "context": "c"} for i in range(4)],
+    )
+    digest = build_digest(llm, items)
+
+    assert digest.sections == []
+    assert [v.author_handle for v in digest.voices_from_x] == ["emollick", "emollick", "lukew"]
+    first = digest.voices_from_x[0]
+    assert first.tweet_text == "full tweet text 0"
+    assert first.author_name == "Emollick"
+    assert digest.voices_from_x[2].metrics.reposts == 3
 
 
 def test_digest_output_validates():

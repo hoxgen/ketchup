@@ -54,6 +54,14 @@ digests:
           - { url: "https://uxdesign.cc/feed",                    name: "UX Collective" }
           - { url: "https://www.theverge.com/rss/design/index.xml", name: "The Verge" }
           - { url: "https://feeds.arstechnica.com/arstechnica/technology-lab", name: "Ars Technica" }
+          - { url: "https://www.figma.com/blog/feed/atom.xml",    name: "Figma Blog" }
+          - { url: "https://www.designsystemscollective.com/feed", name: "Design Systems Collective" }
+          - { url: "https://uxplanet.org/feed",                   name: "UX Planet" }
+          - { url: "https://www.lukew.com/ideas/rss.asp",         name: "LukeW" }
+          - { url: "https://adrianroselli.com/feed",              name: "Adrian Roselli" }
+          - { url: "https://www.joshwcomeau.com/rss.xml",         name: "Josh W. Comeau" }
+          - { url: "https://developer.chrome.com/static/blog/feed.xml", name: "Chrome for Developers" }
+          - { url: "https://webkit.org/feed/",                    name: "WebKit" }
           # Google News search feeds — free, no API key, catches product announcements
           - { url: "https://news.google.com/rss/search?q=figma+weave+OR+figma+make+OR+figma+AI&hl=en-US&gl=US&ceid=US:en", name: "Google News: Figma" }
           - { url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en", name: "Google News: Vibe Design" }
@@ -99,6 +107,6 @@ digests:
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
-      triage_model: gpt-4o-mini    # cheap model is fine for 1-5 scoring
+      triage_model: gpt-5.4-mini   # cheap model is fine for 1-5 scoring
       triage_min_relevance: 2
       triage_min_pass: 25

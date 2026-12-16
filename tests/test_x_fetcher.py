@@ -292,3 +292,17 @@ async def test_search_start_time_stays_within_seven_days(tmp_path):
 
     start = datetime.strptime(route.calls[0].request.url.params["start_time"], "%Y-%m-%dT%H:%M:%SZ")
     assert datetime.now(UTC) - start.replace(tzinfo=UTC) < timedelta(days=7)
+
+
+def test_long_post_uses_note_tweet_text():
+    from src.fetchers.x import _tweet_to_raw_item
+
+    tweet = {
+        "id": "1",
+        "text": "short version…",
+        "note_tweet": {"text": "the whole long post"},
+        "created_at": "2026-12-15T10:00:00.000Z",
+        "public_metrics": {"like_count": 5},
+    }
+    item = _tweet_to_raw_item(tweet, "lukew", "Luke")
+    assert item.snippet == "the whole long post"

@@ -93,7 +93,8 @@ def _tweet_to_raw_item(
     source_name: str | None = None,
 ) -> RawItem:
     metrics = tweet.get("public_metrics", {})
-    text = tweet.get("text", "")
+    # Posts over 280 chars come truncated in `text`; the full text is in note_tweet.
+    text = (tweet.get("note_tweet") or {}).get("text") or tweet.get("text", "")
     return RawItem(
         source_type="x",
         source_name=source_name or f"@{handle}",
@@ -165,7 +166,7 @@ class XFetcher(BaseFetcher):
             "exclude": "replies,retweets",
             "max_results": str(self.config.max_tweets_per_handle),
             "start_time": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "tweet.fields": "public_metrics,created_at,lang",
+            "tweet.fields": "public_metrics,created_at,lang,note_tweet",
             "expansions": "author_id",
             "user.fields": "username,name",
         }
@@ -197,7 +198,7 @@ class XFetcher(BaseFetcher):
             "query": q,
             "max_results": str(self.config.max_tweets_per_search),
             "start_time": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "tweet.fields": "public_metrics,created_at,lang",
+            "tweet.fields": "public_metrics,created_at,lang,note_tweet",
             "expansions": "author_id",
             "user.fields": "username,name",
         }
