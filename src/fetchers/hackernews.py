@@ -13,14 +13,14 @@ HN_ALGOLIA_URL = "https://hn.algolia.com/api/v1/search"
 HN_ITEM_URL = "https://news.ycombinator.com/item?id="
 
 
-def _hit_to_raw_item(hit: dict, source_name: str = "Hacker News") -> RawItem:
+def _hit_to_raw_item(hit: dict, search: str | None = None) -> RawItem:
     object_id = hit.get("objectID", "")
     discussion_url = f"{HN_ITEM_URL}{object_id}"
     content_url = hit.get("url") or discussion_url
     published = datetime.fromtimestamp(hit.get("created_at_i", 0), tz=UTC)
     return RawItem(
         source_type="hackernews",
-        source_name=source_name,
+        source_name="Hacker News",
         external_id=object_id,
         url=content_url,
         title=hit.get("title", ""),
@@ -30,6 +30,7 @@ def _hit_to_raw_item(hit: dict, source_name: str = "Hacker News") -> RawItem:
         published_at=published,
         snippet=None,
         discussion_url=discussion_url,
+        metadata={"search": search} if search else {},
     )
 
 
@@ -89,7 +90,7 @@ class HackerNewsFetcher(BaseFetcher):
                     if oid in seen_ids or (hit.get("points") or 0) < sq.min_points:
                         continue
                     seen_ids.add(oid)
-                    all_items.append(_hit_to_raw_item(hit, source_name=f"HN search: {sq.query}"))
+                    all_items.append(_hit_to_raw_item(hit, search=sq.query))
                     new += 1
                 logger.info(
                     "HN search '%s': %d new items (min_points=%d)", sq.query, new, sq.min_points
