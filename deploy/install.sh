@@ -33,7 +33,9 @@ systemctl --user enable --now ketchup-web.service ketchup-digest.timer
 systemctl --user restart ketchup-web.service
 
 # HTTPS on https://<host>.<tailnet>.ts.net:$PORT, tailnet only
-if ! tailscale serve --bg --https="$PORT" "http://127.0.0.1:$PORT" >/dev/null; then
+if tailscale serve status 2>/dev/null | grep -q "ts.net:$PORT "; then
+    :  # already published
+elif ! tailscale serve --bg --https="$PORT" "http://127.0.0.1:$PORT" >/dev/null; then
     echo "tailscale serve failed. Allow it once: sudo tailscale set --operator=\$USER, then rerun." >&2
     exit 1
 fi
