@@ -277,3 +277,18 @@ async def test_x_fetcher_caches_responses_within_ttl(tmp_cache_dir):
 
     assert len(items1) == len(items2) == 1
     assert len(respx.calls) == calls_after_first
+
+
+@respx.mock
+async def test_search_start_time_stays_within_seven_days(tmp_path):
+    from datetime import timedelta
+
+    route = respx.get("https://api.twitter.com/2/tweets/search/recent").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+    cfg = XSourceConfig(enabled=True, searches=[XSearchQuery(query="css")])
+    fetcher = XFetcher(cfg, bearer_token="TOKEN", cache_dir=tmp_path)
+    await fetcher.fetch(datetime.now(UTC) - timedelta(days=7, minutes=1))
+
+    start = datetime.strptime(route.calls[0].request.url.params["start_time"], "%Y-%m-%dT%H:%M:%SZ")
+    assert datetime.now(UTC) - start.replace(tzinfo=UTC) < timedelta(days=7)

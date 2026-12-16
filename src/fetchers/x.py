@@ -14,6 +14,7 @@ from src.models import RawItem
 logger = logging.getLogger(__name__)
 
 X_API_BASE = "https://api.twitter.com/2"
+SEARCH_MAX_AGE = timedelta(days=7) - timedelta(minutes=5)
 CACHE_DIR = Path("data/cache/x_api")  # default; the pipeline passes settings.data_dir
 
 
@@ -189,6 +190,9 @@ class XFetcher(BaseFetcher):
     ) -> list[RawItem]:
         # `min_faves:` is a premium (Enterprise/Academic) operator; filter client-side instead.
         q = f"{search.query} lang:en -is:retweet -is:reply"
+        # search/recent rejects start_time older than 7 days (400). `since` is computed at
+        # the start of the run, so by now it may be a few seconds past that limit.
+        since = max(since, datetime.now(UTC) - SEARCH_MAX_AGE)
         params = {
             "query": q,
             "max_results": str(self.config.max_tweets_per_search),
@@ -201,6 +205,14 @@ class XFetcher(BaseFetcher):
             payload = await self._cached_get(
                 client, f"{X_API_BASE}/tweets/search/recent", params, cache
             )
+        except httpx.HTTPStatusError as e:
+            logger.warning(
+                "X search error for %r: %s %s",
+                search.query,
+                e.response.status_code,
+                e.response.text[:300],
+            )
+            return []
         except httpx.HTTPError as e:
             logger.warning("X search error for %r: %s", search.query, e)
             return []
