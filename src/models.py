@@ -59,7 +59,7 @@ class TweetMetrics(BaseModel):
 class TweetCard(BaseModel):
     tweet_text: str
     author_handle: str
-    author_name: str
+    author_name: str = ""
     context: str = ""
     tweet_url: str
     metrics: TweetMetrics = TweetMetrics()

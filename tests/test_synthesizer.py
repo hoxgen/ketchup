@@ -276,3 +276,14 @@ def test_digest_output_parses_voices_from_x():
     assert digest.voices_from_x[0].author_handle == "lukew"
     assert digest.voices_from_x[0].metrics.likes == 420
     assert digest.voices_from_x[1].metrics.reposts == 9
+
+
+def test_tweet_card_without_author_name_validates():
+    """Models often drop author_name; one missing field must not fail the whole digest."""
+    data = dict(VALID_DIGEST_JSON)
+    data["voices_from_x"] = [
+        {"tweet_text": "t", "author_handle": "@lukew", "tweet_url": "https://x.com/lukew/status/1"}
+    ]
+    card = DigestOutput(**data).voices_from_x[0]
+    assert card.author_handle == "lukew"
+    assert card.author_name == ""

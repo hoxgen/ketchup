@@ -39,7 +39,7 @@
             {% set handle = card.author_handle|replace('@', '') %}
             <article class="tweet-card">
                 <header class="tweet-head">
-                    <span class="tweet-author">{{ card.author_name }}</span>
+                    <span class="tweet-author">{{ card.author_name or handle }}</span>
                     <a class="tweet-handle"
                        href="https://x.com/{{ handle }}"
                        target="_blank" rel="noopener">@{{ handle }}</a>
