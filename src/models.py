@@ -6,7 +6,7 @@ from pydantic import BaseModel, field_validator
 
 @dataclass
 class RawItem:
-    source_type: str  # "hackernews" | "rss" | "reddit" | "x"
+    source_type: str  # "hackernews" | "rss" | "reddit" | "x" | "bluesky"
     source_name: str  # "Hacker News" | "Simon Willison" | "r/UXDesign" | "@lukew"
     external_id: str
     url: str
@@ -16,6 +16,7 @@ class RawItem:
     author: str | None = None
     published_at: datetime | None = None
     snippet: str | None = None
+    content: str | None = None  # full article text (feed or scraped), plain text
     discussion_url: str | None = None
     metadata: dict = field(default_factory=dict)
 
@@ -63,6 +64,7 @@ class TweetCard(BaseModel):
     context: str = ""
     tweet_url: str
     metrics: TweetMetrics = TweetMetrics()
+    platform: str = "x"  # "x" | "bluesky"
 
     @field_validator("author_handle", mode="before")
     @classmethod

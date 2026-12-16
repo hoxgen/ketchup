@@ -32,6 +32,8 @@ MAX_MENTIONS = 9
 MAX_MENTIONS_PER_SOURCE = 2
 MAX_VOICES = 6
 MAX_VOICES_PER_AUTHOR = 2
+CONTENT_CHARS = 2500  # article text per item sent to the model
+SOCIAL = ("x", "bluesky")
 
 
 # --- What the model returns (strict schema) ---
@@ -86,7 +88,9 @@ def _serialize_items(items: list[RawItem]) -> str:
             "snippet": item.snippet,
             "published_at": item.published_at.isoformat() if item.published_at else None,
         }
-        if item.source_type == "x":
+        if item.content:
+            entry["content"] = item.content[:CONTENT_CHARS]
+        if item.source_type in SOCIAL:
             entry["author"] = item.metadata.get("author_name") or item.author
         if len(item.metadata.get("sources", [])) > 1:
             entry["also_on"] = [s["source_name"] for s in item.metadata["sources"][1:]]
@@ -135,6 +139,7 @@ def _tweet_card(item: RawItem, context: str) -> TweetCard:
         author_name=meta.get("author_name") or "",
         context=context,
         tweet_url=item.url,
+        platform=item.source_type,
         metrics=TweetMetrics(
             likes=item.score or 0,
             reposts=meta.get("retweet_count") or 0,
@@ -178,7 +183,7 @@ def build_digest(llm: LLMDigest, items: list[RawItem]) -> DigestOutput:
     voices: list[TweetCard] = []
     per_author: Counter[str] = Counter()
     for v in llm.voices_from_x:
-        if not valid(v.item_id) or v.item_id in used or items[v.item_id].source_type != "x":
+        if not valid(v.item_id) or v.item_id in used or items[v.item_id].source_type not in SOCIAL:
             continue
         card = _tweet_card(items[v.item_id], v.context)
         if per_author[card.author_handle.lower()] >= MAX_VOICES_PER_AUTHOR:
@@ -213,7 +218,7 @@ def build_digest(llm: LLMDigest, items: list[RawItem]) -> DigestOutput:
 def _selected_by_source(digest: DigestOutput) -> dict[str, int]:
     platforms = [s.platform for sec in digest.sections for it in sec.items for s in it.sources]
     platforms += [m.platform for m in digest.honorable_mentions]
-    platforms += ["x"] * len(digest.voices_from_x)
+    platforms += [v.platform for v in digest.voices_from_x]
     return dict(Counter(platforms))
 
 

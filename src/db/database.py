@@ -2,7 +2,7 @@ from pathlib import Path
 
 import aiosqlite
 
-from src.db.migrations import SCHEMA_SQL
+from src.db.migrations import ADDED_COLUMNS, SCHEMA_SQL
 
 
 class Database:
@@ -16,7 +16,15 @@ class Database:
         self._conn = await aiosqlite.connect(self.db_path)
         self._conn.row_factory = aiosqlite.Row
         await self._conn.executescript(SCHEMA_SQL)
+        await self._add_missing_columns()
         await self._conn.commit()
+
+    async def _add_missing_columns(self) -> None:
+        """Columns added after the first release; CREATE TABLE IF NOT EXISTS skips them."""
+        for table, column, ddl in ADDED_COLUMNS:
+            cursor = await self._conn.execute(f"PRAGMA table_info({table})")
+            if column not in {row[1] for row in await cursor.fetchall()}:
+                await self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     async def close(self) -> None:
         if self._conn:

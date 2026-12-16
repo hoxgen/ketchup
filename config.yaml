@@ -1,6 +1,6 @@
 # Digest definitions. Secrets and the LLM endpoint live in the env file (see .env.example).
 # Sources without credentials are skipped: Reddit needs REDDIT_CLIENT_ID/SECRET,
-# X needs X_API_BEARER_TOKEN (pay-per-use; responses are cached for 24 h).
+# X needs X_API_BEARER_TOKEN (pay-per-use; responses are cached for 24 h). Bluesky is free.
 # Removed 2026-12: Medium (duplicated RSS), A List Apart and chriscoyier.net (403).
 
 window_days: 7   # integer number of days all fetchers look back
@@ -104,6 +104,24 @@ digests:
         max_tweets_per_handle: 15
         max_tweets_per_search: 30
         digest_section_size: 10
+      bluesky:                    # public API, free; people active there in Dec 2026
+        handles:
+          - bradfrost.com
+          - chriscoyier.net
+          - ethanmarcotte.com
+          - adactio.com
+          - joshwcomeau.com
+          - sarasoueidan.com
+          - rachelandrew.co.uk
+          - lea.verou.me
+          - jakearchibald.com
+          - ericwbailey.website
+          - kevinpowell.co
+          - una.im
+          - jensimmons.bsky.social
+          - simonwillison.net
+          - emollick.bsky.social
+        max_posts_per_handle: 30
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"

@@ -354,3 +354,32 @@ def test_merged_story_shows_each_source_once():
     )
     sources = build_digest(llm, [a, b]).sections[0].items[0].sources
     assert [s.source_name for s in sources] == ["Figma Blog"]
+
+
+def test_content_is_sent_truncated_and_bluesky_voice_gets_platform():
+    from src.processing.synthesizer import CONTENT_CHARS
+
+    article = RawItem(
+        source_type="rss",
+        source_name="Blog",
+        external_id="a",
+        url="https://b/a",
+        title="A",
+        content="x" * (CONTENT_CHARS + 100),
+    )
+    post = _tweet(1, "bradfrost.com")
+    post.source_type = "bluesky"
+    post.url = "https://bsky.app/profile/bradfrost.com/post/1"
+
+    sent = json.loads(_serialize_items([article, post]))
+    assert len(sent[0]["content"]) == CONTENT_CHARS
+    assert "content" not in sent[1]
+
+    llm = LLMDigest(
+        intro="i",
+        sections=[],
+        honorable_mentions=[],
+        voices_from_x=[{"item_id": 1, "context": "c"}],
+    )
+    [voice] = build_digest(llm, [article, post]).voices_from_x
+    assert voice.platform == "bluesky"

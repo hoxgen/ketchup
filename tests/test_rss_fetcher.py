@@ -62,3 +62,18 @@ async def test_rss_fetcher_handles_broken_and_failing_feeds(rss_feed_xml):
     )
     items = await fetcher.fetch(datetime(2026, 3, 19, tzinfo=UTC))
     assert len(items) == 2  # one bad feed never sinks the others
+
+
+@respx.mock
+async def test_rss_keeps_full_content_from_feed():
+    body = "<p>" + "Full article sentence. " * 40 + "</p>"
+    feed = f"""<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+    <channel><title>B</title><item><title>T</title><link>https://b.example/t</link>
+    <pubDate>Wed, 25 Mar 2026 10:00:00 GMT</pubDate><description>short</description>
+    <content:encoded><![CDATA[{body}]]></content:encoded></item></channel></rss>"""
+    respx.get("https://b.example/feed").mock(return_value=httpx.Response(200, text=feed))
+    [item] = await RSSFetcher(feeds=[RSSFeedConfig(url="https://b.example/feed")]).fetch(
+        datetime(2026, 3, 19, tzinfo=UTC)
+    )
+    assert item.content.startswith("Full article sentence.")
+    assert item.snippet == "short"

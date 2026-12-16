@@ -74,6 +74,7 @@ def _merge_group(norm_url: str, group: list[RawItem]) -> RawItem:
 
     # Pick first non-None snippet and discussion_url
     snippet = next((item.snippet for item in group if item.snippet), None)
+    content = next((item.content for item in group if item.content), None)
     discussion_url = next((item.discussion_url for item in group if item.discussion_url), None)
 
     return RawItem(
@@ -87,6 +88,7 @@ def _merge_group(norm_url: str, group: list[RawItem]) -> RawItem:
         author=base.author,
         published_at=base.published_at,
         snippet=snippet,
+        content=content,
         discussion_url=discussion_url,
         # Keep fetcher metadata (e.g. tweet author and reposts) next to the merged sources.
         metadata={**base.metadata, "sources": sources},
@@ -98,8 +100,8 @@ async def _store_item(item: RawItem, db: Database) -> bool:
     try:
         await db.execute(
             """INSERT INTO items (source_id, external_id, url, normalized_url, title,
-               score, comment_count, author, published_at, fetched_at, snippet, metadata)
-               VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               score, comment_count, author, published_at, fetched_at, snippet, content, metadata)
+               VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 item.external_id,
                 item.url,
@@ -111,6 +113,7 @@ async def _store_item(item: RawItem, db: Database) -> bool:
                 item.published_at.isoformat() if item.published_at else None,
                 datetime.now(UTC).isoformat(),
                 item.snippet,
+                item.content,
                 json.dumps(item.metadata),
             ),
         )

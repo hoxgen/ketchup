@@ -33,7 +33,8 @@
 
     {% if digest.content.voices_from_x %}
     <section class="voices-from-x">
-        <h2 class="section-title">Voices from X</h2>
+        {% set platforms = digest.content.voices_from_x | map(attribute='platform', default='x') | unique | list %}
+        <h2 class="section-title">Voices from {{ platforms | map('replace', 'x', 'X') | map('replace', 'bluesky', 'Bluesky') | join(' and ') }}</h2>
         <div class="tweet-grid">
             {% for card in digest.content.voices_from_x %}
             {% set handle = card.author_handle|replace('@', '') %}
@@ -41,7 +42,7 @@
                 <header class="tweet-head">
                     <span class="tweet-author">{{ card.author_name or handle }}</span>
                     <a class="tweet-handle"
-                       href="https://x.com/{{ handle }}"
+                       href="{{ 'https://bsky.app/profile/' if card.platform == 'bluesky' else 'https://x.com/' }}{{ handle }}"
                        target="_blank" rel="noopener">@{{ handle }}</a>
                 </header>
                 <p class="tweet-text">{{ card.tweet_text | nl2br }}</p>
@@ -49,7 +50,7 @@
                     <span>♥ {{ card.metrics.likes }}</span>
                     <span>↻ {{ card.metrics.reposts }}</span>
                     <span>💬 {{ card.metrics.replies }}</span>
-                    <a href="{{ card.tweet_url }}" target="_blank" rel="noopener">View on X →</a>
+                    <a href="{{ card.tweet_url }}" target="_blank" rel="noopener">View on {{ 'Bluesky' if card.platform == 'bluesky' else 'X' }} →</a>
                 </footer>
             </article>
             {% endfor %}
@@ -64,7 +65,7 @@
             {% for mention in digest.content.honorable_mentions %}
             <li>
                 <a href="{{ mention.url }}" target="_blank" rel="noopener">{{ mention.headline }}</a>
-                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ {"hackernews": "Hacker News", "reddit": "Reddit", "x": "X"}.get(mention.platform) or mention.url | urlhost }}</a>
+                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ {"hackernews": "Hacker News", "reddit": "Reddit", "x": "X", "bluesky": "Bluesky"}.get(mention.platform) or mention.url | urlhost }}</a>
             </li>
             {% endfor %}
         </ul>
