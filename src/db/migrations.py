@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS items (
     published_at DATETIME,
     fetched_at DATETIME,
     snippet TEXT,
+    content TEXT,
     metadata TEXT DEFAULT '{}'
 );
 
@@ -41,3 +42,8 @@ CREATE TABLE IF NOT EXISTS fetch_runs (
     last_run_at DATETIME NOT NULL
 );
 """
+
+# (table, column, type) added to existing databases at startup
+ADDED_COLUMNS = [
+    ("items", "content", "TEXT"),
+]

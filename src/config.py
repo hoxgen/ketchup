@@ -92,11 +92,18 @@ class XSourceConfig(BaseModel):
     cache_ttl_hours: int = 24
 
 
+class BlueskySourceConfig(BaseModel):
+    handles: list[str] = []
+    max_posts_per_handle: int = 30
+    min_likes: int = 0
+
+
 class SourcesConfig(BaseModel):
     reddit: RedditSourceConfig = RedditSourceConfig()
     hackernews: HackerNewsSourceConfig | None = None
     rss: RSSSourceConfig = RSSSourceConfig()
     x: XSourceConfig | None = None
+    bluesky: BlueskySourceConfig | None = None
 
 
 class LLMConfig(BaseModel):

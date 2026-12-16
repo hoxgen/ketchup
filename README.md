@@ -1,16 +1,20 @@
 # Ketchup
 
 A weekly AI-written news digest for personal use. It fetches stories from Hacker News
-(Algolia API), RSS feeds, Reddit and X, deduplicates them by URL, lets a cheap LLM score
+(Algolia API), RSS feeds, Bluesky, Reddit and X, deduplicates them by URL, lets a cheap LLM score
 relevance (triage), and lets a stronger LLM write the digest. The web app shows the digests
 and exports them as epub.
 
 ```
-daily:  fetch (HN, RSS, Reddit, X) → dedup → SQLite items
-weekly: items of the window → triage (LLM, 1–5) → synthesis (LLM, JSON) → SQLite → web / epub
+daily:  fetch (HN, RSS, Bluesky, Reddit, X) → dedup → SQLite items
+weekly: items of the window → triage (LLM, 1–5) → full text of candidates
+        → synthesis (LLM, JSON schema) → SQLite → web / epub
 ```
 
-Reddit and X are optional and skipped without credentials:
+Full text comes from the feed when it carries the article (Medium and many blogs), otherwise
+the page is fetched and extracted with trafilatura. robots.txt is respected, including
+`Content-Signal: ai-input=no`; pages behind bot protection or consent walls are skipped.
+Bluesky uses the free public API. Reddit and X are optional and skipped without credentials:
 
 - Reddit: an OAuth app of type "script" (`REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`).
 - X: API v2 app-only bearer token (`X_API_BEARER_TOKEN`). The API is pay-per-use;

@@ -1,7 +1,7 @@
 # CLAUDE.md — Ketchup
 
-Osobní týdenní digest zpráv: HN + RSS + Reddit + X → deduplikace → denně do SQLite;
-jednou týdně LLM triage → LLM syntéza → web/epub.
+Osobní týdenní digest zpráv: HN + RSS + Bluesky + Reddit + X → deduplikace → denně do SQLite;
+jednou týdně LLM triage → plný text kandidátů (feed / trafilatura) → LLM syntéza → web/epub.
 Provoz: ProDesk, systemd user služby, přístup jen přes Tailscale (viz README, `deploy/`).
 
 ## Stack
@@ -21,6 +21,8 @@ Provoz: ProDesk, systemd user služby, přístup jen přes Tailscale (viz README
 - Cesty k souborům projektu přes `src.config.ROOT` / `resolve_path`, ne relativně k CWD
 - Web jen čte DB; generování běží mimo web (systemd timer)
 - Výpadek jednoho zdroje nebo triage nesmí shodit běh
+- Scraping: poctivý User-Agent, robots.txt včetně `Content-Signal: ai-input=no`; ochranu proti botům neobcházet
+- Model vrací ID položek; odkazy, zdroje a metriky doplňuje kód z dat
 - Conventional commits; necommitovat s failing testy
 
 ## Odstraněno (2026-12, dohledatelné v gitu)

@@ -9,6 +9,7 @@ import httpx
 from src.config import RSSFeedConfig
 from src.fetchers.base import BaseFetcher
 from src.models import RawItem
+from src.processing.fulltext import MIN_CHARS, html_to_text
 
 logger = logging.getLogger(__name__)
 
@@ -78,11 +79,19 @@ class RSSFetcher(BaseFetcher):
                     author=entry.get("author"),
                     published_at=published,
                     snippet=entry.get("summary", "")[:500] or None,
+                    content=self._full_content(entry),
                 )
             )
 
         logger.info("RSS %s: %d items", feed_title, len(items))
         return items
+
+    @staticmethod
+    def _full_content(entry) -> str | None:
+        """Article text when the feed ships it (content:encoded), else None."""
+        html = max((c.get("value", "") for c in entry.get("content") or []), key=len, default="")
+        text = html_to_text(html)
+        return text if len(text) >= MIN_CHARS else None
 
     @staticmethod
     def _parse_date(entry) -> datetime | None:

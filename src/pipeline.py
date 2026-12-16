@@ -5,12 +5,14 @@ from datetime import UTC, datetime, timedelta
 
 from src.config import AppSettings, DigestConfig
 from src.db.database import Database
+from src.fetchers.bluesky import BlueskyFetcher
 from src.fetchers.hackernews import HackerNewsFetcher
 from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.fetchers.x import XFetcher
 from src.models import RawItem
 from src.processing.aggregator import aggregate
+from src.processing.fulltext import enrich_with_fulltext
 from src.processing.llm import make_client
 from src.processing.synthesizer import synthesize
 from src.processing.triage import triage_items
@@ -58,6 +60,9 @@ async def fetch_all(
                 cache_dir=settings.data_dir / "cache" / "x_api",
             )
         )
+
+    if sources.bluesky is not None and sources.bluesky.handles:
+        fetchers.append(BlueskyFetcher(config=sources.bluesky, user_agent=settings.user_agent))
 
     items: list[RawItem] = []
     for fetcher in fetchers:
@@ -133,6 +138,7 @@ async def load_recent_items(db: Database, window_days: int) -> list[RawItem]:
                 author=row["author"],
                 published_at=published_at,
                 snippet=row["snippet"],
+                content=row["content"],
                 discussion_url=primary.get("discussion_url"),
                 metadata=meta,
             )
@@ -178,6 +184,7 @@ async def run_digest_pipeline(
             min_pass=llm.triage_min_pass,
         )
     candidates = candidates[: digest_config.max_items * 4]
+    await enrich_with_fulltext(candidates, db, settings.user_agent)
 
     digest_output = await synthesize(
         items=candidates,
