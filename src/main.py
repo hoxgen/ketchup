@@ -1,14 +1,16 @@
 import json
 import logging
 from contextlib import asynccontextmanager
+from datetime import date
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 
-from src.config import ROOT, AppSettings, DigestConfig, load_digest_configs
+from src.config import ROOT, AppConfig, AppSettings, load_digest_configs
 from src.db.database import Database
 from src.models import DigestOutput
 from src.publishing.epub_generator import epub_filename, generate_epub
@@ -18,17 +20,17 @@ logger = logging.getLogger(__name__)
 # Digest generation runs outside the web process (systemd timer → scripts/run_pipeline.py),
 # so the server only reads the database.
 db: Database | None = None
-digest_configs: dict[str, DigestConfig] = {}
+app_config = AppConfig()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global db, digest_configs
+    global db, app_config
     settings = AppSettings()
     db = Database(settings.database_path)
     await db.initialize()
     logger.info("Database initialized at %s", settings.database_path)
-    digest_configs = load_digest_configs(settings.config_path)
+    app_config = load_digest_configs(settings.config_path)
     yield
     await db.close()
 
@@ -44,12 +46,31 @@ def _urlhost(url: str) -> str:
     return host.removeprefix("www.") or url
 
 
+def _nl2br(value: str) -> Markup:
+    return Markup("<br>".join(escape(line) for line in (value or "").split("\n")))
+
+
+def _format_date_range(start: str, end: str) -> str:
+    """'Dec 9 – 16, 2026', 'Nov 30 – Dec 7, 2026', 'Dec 28, 2026 – Jan 4, 2027'."""
+    try:
+        s, e = date.fromisoformat(start), date.fromisoformat(end)
+    except (TypeError, ValueError):
+        return f"{start} – {end}"
+    if s.year != e.year:
+        return f"{s:%b} {s.day}, {s.year} – {e:%b} {e.day}, {e.year}"
+    if s.month != e.month:
+        return f"{s:%b} {s.day} – {e:%b} {e.day}, {e.year}"
+    return f"{s:%b} {s.day} – {e.day}, {e.year}"
+
+
 templates.env.filters["urlhost"] = _urlhost
+templates.env.filters["nl2br"] = _nl2br
+templates.env.filters["format_date_range"] = _format_date_range
 
 
 def _feeds() -> list[dict]:
     """Return list of {id, name} for all configured digests."""
-    return [{"id": k, "name": v.name} for k, v in digest_configs.items()]
+    return [{"id": k, "name": v.name} for k, v in app_config.digests.items()]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -68,7 +89,7 @@ async def index(request: Request):
 @app.get("/archive", response_class=HTMLResponse)
 async def archive(request: Request, feed: str | None = None):
     """List digests for the given feed (defaults to first configured)."""
-    active_feed = feed or (list(digest_configs.keys())[0] if digest_configs else None)
+    active_feed = feed or (list(app_config.digests.keys())[0] if app_config.digests else None)
     if active_feed:
         rows = await db.execute_fetchall(
             "SELECT digest_type, number, period_end, items_selected "
@@ -106,7 +127,7 @@ def _epub_response(row: dict) -> Response:
         number=row["number"],
         period_end=row["period_end"],
         digest=digest_output,
-        language=cfg.language if (cfg := digest_configs.get(row["digest_type"])) else "en",
+        language=cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en",
     )
     filename = epub_filename(row["digest_type"], row["number"])
     return Response(
@@ -193,16 +214,12 @@ async def get_digest(request: Request, digest_type: str, number: int):
 
     digest = dict(rows[0])
     digest["content"] = json.loads(digest["content"])
+    cfg = app_config.digests.get(digest_type)
+    digest["name"] = cfg.name if cfg else digest_type
+    digest["description"] = cfg.description if cfg else None
 
     return templates.TemplateResponse(
-        request,
-        "digest.html",
-        {
-            "digest": digest,
-            "digest_name": cfg.name if (cfg := digest_configs.get(digest_type)) else digest_type,
-            "feeds": _feeds(),
-            "active_feed": digest_type,
-        },
+        request, "digest.html", {"digest": digest, "feeds": _feeds(), "active_feed": digest_type}
     )
 
 

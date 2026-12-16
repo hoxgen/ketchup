@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project root: templates/, static/, prompts/ and config.yaml live here,
@@ -19,6 +19,14 @@ class AppSettings(BaseSettings):
     llm_model: str = "gpt-4.1"
     llm_timeout: float = 600.0  # seconds; local models on CPU are slow
 
+    # Reddit needs an OAuth app (script type); without it Reddit is skipped.
+    reddit_user_agent: str = "ketchup/0.2 (personal news digest)"
+    reddit_client_id: str = ""
+    reddit_client_secret: str = ""
+
+    # X API v2, app-only bearer token (pay-per-use); without it X is skipped.
+    x_api_bearer_token: str = ""
+
     database_path: Path = ROOT / "data" / "ketchup.db"
     config_path: Path = ROOT / "config.yaml"
     user_agent: str = "ketchup/0.2 (personal news digest)"
@@ -30,8 +38,22 @@ class AppSettings(BaseSettings):
     def _relative_to_root(cls, v: Path) -> Path:
         return v if v.is_absolute() else ROOT / v
 
+    @property
+    def data_dir(self) -> Path:
+        return self.database_path.parent
+
 
 # --- Digest config models (from config.yaml) ---
+
+
+class SubredditConfig(BaseModel):
+    name: str
+    min_score: int = 0
+
+
+class RedditSourceConfig(BaseModel):
+    subreddits: list[SubredditConfig] = []
+    fetch_limit: int = 50
 
 
 class HackerNewsSearchQuery(BaseModel):
@@ -54,9 +76,27 @@ class RSSSourceConfig(BaseModel):
     feeds: list[RSSFeedConfig] = []
 
 
+class XSearchQuery(BaseModel):
+    query: str
+    min_faves: int = 10
+
+
+class XSourceConfig(BaseModel):
+    enabled: bool = False
+    handles: list[str] = []
+    searches: list[XSearchQuery] = []
+    max_tweets_per_handle: int = 15
+    max_tweets_per_search: int = 30
+    digest_section_size: int = 10
+    sleep_seconds_between_calls: float = 1.0
+    cache_ttl_hours: int = 24
+
+
 class SourcesConfig(BaseModel):
+    reddit: RedditSourceConfig = RedditSourceConfig()
     hackernews: HackerNewsSourceConfig | None = None
     rss: RSSSourceConfig = RSSSourceConfig()
+    x: XSourceConfig | None = None
 
 
 class LLMConfig(BaseModel):
@@ -71,9 +111,21 @@ class DigestConfig(BaseModel):
     name: str
     language: str
     schedule: str
+    description: str | None = None
+    window_days: int | None = Field(default=None, ge=1, le=90)
     max_items: int = 12
     sources: SourcesConfig
     llm: LLMConfig
+
+
+class AppConfig(BaseModel):
+    """Top-level configuration loaded from config.yaml."""
+
+    window_days: int = Field(default=7, ge=1, le=90)
+    digests: dict[str, DigestConfig] = {}
+
+    def window_for(self, digest_id: str) -> int:
+        return self.digests[digest_id].window_days or self.window_days
 
 
 def resolve_path(path: str | Path) -> Path:
@@ -82,15 +134,10 @@ def resolve_path(path: str | Path) -> Path:
     return p if p.is_absolute() else ROOT / p
 
 
-def load_digest_configs(config_path: Path) -> dict[str, DigestConfig]:
-    """Load digest definitions from config.yaml."""
+def load_digest_configs(config_path: Path) -> AppConfig:
+    """Load app-level config (window_days + digests) from config.yaml."""
     if not config_path.exists():
         raise FileNotFoundError(f"Config file not found: {config_path}")
-
     with open(config_path) as f:
         raw = yaml.safe_load(f) or {}
-
-    return {
-        digest_id: DigestConfig(**digest_data)
-        for digest_id, digest_data in (raw.get("digests") or {}).items()
-    }
+    return AppConfig(**raw)

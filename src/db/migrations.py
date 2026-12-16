@@ -35,4 +35,9 @@ CREATE TABLE IF NOT EXISTS digests (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_digests_type_number ON digests(digest_type, number);
+
+CREATE TABLE IF NOT EXISTS fetch_runs (
+    digest_type TEXT PRIMARY KEY,
+    last_run_at DATETIME NOT NULL
+);
 """

@@ -206,3 +206,71 @@ async def test_pipeline_survives_triage_failure(app_settings, db, mock_digest_ou
 
     assert number == 1
     assert [i.title for i in mock_synth.call_args.kwargs["items"]] == ["X"]
+
+
+async def test_fetch_for_digest_marks_run_and_stores(digest_config, app_settings, db):
+    from src.pipeline import fetch_for_digest
+    from src.scheduler import is_fetch_due
+
+    item = RawItem(
+        source_type="hackernews",
+        source_name="HN",
+        external_id="1",
+        url="https://e.com/a",
+        title="A",
+    )
+    with patch("src.pipeline.HackerNewsFetcher") as mock_hn:
+        mock_hn.return_value.fetch = AsyncMock(return_value=[item])
+        fetched, aggregated = await fetch_for_digest("d", digest_config, app_settings, db, 7)
+
+    assert fetched == 1 and len(aggregated) == 1
+    assert not await is_fetch_due("d", db)
+    assert len(await db.execute_fetchall("SELECT * FROM items")) == 1
+
+
+async def test_pipeline_uses_items_from_earlier_fetches(
+    digest_config, app_settings, db, mock_digest_output
+):
+    old = RawItem(
+        source_type="rss", source_name="Blog", external_id="o", url="https://e.com/old", title="Old"
+    )
+    new = RawItem(
+        source_type="hackernews",
+        source_name="HN",
+        external_id="n",
+        url="https://e.com/new",
+        title="New",
+    )
+    from src.processing.aggregator import aggregate
+
+    await aggregate([old], db)  # stored by an earlier daily fetch
+
+    with (
+        patch("src.pipeline.HackerNewsFetcher") as mock_hn,
+        patch(
+            "src.pipeline.synthesize", new_callable=AsyncMock, return_value=mock_digest_output
+        ) as mock_synth,
+    ):
+        mock_hn.return_value.fetch = AsyncMock(return_value=[new])
+        await run_digest_pipeline("t", digest_config, app_settings, db)
+
+    titles = {i.title for i in mock_synth.call_args.kwargs["items"]}
+    assert titles == {"Old", "New"}
+
+
+async def test_failing_source_does_not_stop_others(digest_config, app_settings):
+    from src.pipeline import fetch_all
+
+    digest_config.sources.rss = RSSSourceConfig(feeds=[{"url": "https://e.com/feed"}])
+    item = RawItem(
+        source_type="rss", source_name="Blog", external_id="r", url="https://e.com/r", title="R"
+    )
+    with (
+        patch("src.pipeline.HackerNewsFetcher") as mock_hn,
+        patch("src.pipeline.RSSFetcher") as mock_rss,
+    ):
+        mock_hn.return_value.fetch = AsyncMock(side_effect=RuntimeError("down"))
+        mock_rss.return_value.fetch = AsyncMock(return_value=[item])
+        items = await fetch_all(digest_config, app_settings, 7)
+
+    assert [i.title for i in items] == ["R"]

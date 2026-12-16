@@ -90,3 +90,29 @@ async def is_digest_due(digest_id: str, config: DigestConfig, db: Database) -> b
         "DUE" if due else "up to date",
     )
     return due
+
+
+async def is_fetch_due(digest_id: str, db: Database, interval_hours: int = 24) -> bool:
+    """Return True if the digest hasn't been fetched within interval_hours."""
+    rows = await db.execute_fetchall(
+        "SELECT last_run_at FROM fetch_runs WHERE digest_type = ?",
+        (digest_id,),
+    )
+    if not rows:
+        return True
+
+    last = datetime.fromisoformat(rows[0]["last_run_at"])
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+
+    return (datetime.now(UTC) - last) >= timedelta(hours=interval_hours)
+
+
+async def mark_fetch_run(digest_id: str, db: Database) -> None:
+    """Record a successful fetch for the given digest_id."""
+    now = datetime.now(UTC).isoformat()
+    await db.execute(
+        """INSERT INTO fetch_runs (digest_type, last_run_at) VALUES (?, ?)
+           ON CONFLICT(digest_type) DO UPDATE SET last_run_at = excluded.last_run_at""",
+        (digest_id, now),
+    )
