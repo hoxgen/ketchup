@@ -134,7 +134,8 @@ async def test_x_fetcher_search_returns_raw_items(tmp_cache_dir):
 
     assert len(items) == 1
     i = items[0]
-    assert i.source_name == 'X search: "design tools"'
+    assert i.source_name == f"@{i.metadata['author_handle']}"
+    assert i.metadata["search"] == '"design tools"'
     assert i.author == "@designer"
     assert i.external_id == "S1"
     # Verify query was properly built (search is the only call; handles=[] skips /users/by)
@@ -306,3 +307,10 @@ def test_long_post_uses_note_tweet_text():
     }
     item = _tweet_to_raw_item(tweet, "lukew", "Luke")
     assert item.snippet == "the whole long post"
+
+
+def test_tweet_text_is_unescaped():
+    from src.fetchers.x import _tweet_to_raw_item
+
+    tweet = {"id": "1", "text": "@nvidia &amp; friends", "created_at": "2026-12-15T10:00:00.000Z"}
+    assert _tweet_to_raw_item(tweet, "rauchg", "G").snippet == "@nvidia & friends"

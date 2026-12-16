@@ -323,3 +323,34 @@ def test_tweet_card_without_author_name_validates():
     card = DigestOutput(**data).voices_from_x[0]
     assert card.author_handle == "lukew"
     assert card.author_name == ""
+
+
+def test_merged_story_shows_each_source_once():
+    a = RawItem(
+        source_type="rss", source_name="Figma Blog", external_id="a", url="https://f/a", title="A"
+    )
+    b = RawItem(
+        source_type="rss", source_name="Figma Blog", external_id="b", url="https://f/b", title="B"
+    )
+    llm = LLMDigest(
+        intro="i",
+        sections=[
+            {
+                "title": "S",
+                "items": [
+                    {
+                        "headline": "h",
+                        "summary": "s",
+                        "why_it_matters": None,
+                        "tags": [],
+                        "difficulty": "quick_read",
+                        "item_ids": [0, 1],
+                    }
+                ],
+            }
+        ],
+        honorable_mentions=[],
+        voices_from_x=[],
+    )
+    sources = build_digest(llm, [a, b]).sections[0].items[0].sources
+    assert [s.source_name for s in sources] == ["Figma Blog"]

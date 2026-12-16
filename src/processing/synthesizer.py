@@ -119,6 +119,14 @@ def _sources_of(item: RawItem) -> list[DigestSource]:
     ]
 
 
+def _unique_sources(sources) -> list[DigestSource]:
+    """One badge per source: two Figma Blog posts merged into one story show one badge."""
+    seen: dict[str, DigestSource] = {}
+    for s in sources:
+        seen.setdefault(s.source_name or s.url, s)
+    return list(seen.values())
+
+
 def _tweet_card(item: RawItem, context: str) -> TweetCard:
     meta = item.metadata
     return TweetCard(
@@ -160,7 +168,7 @@ def build_digest(llm: LLMDigest, items: list[RawItem]) -> DigestOutput:
                     why_it_matters=it.why_it_matters or None,
                     tags=it.tags,
                     difficulty=it.difficulty,
-                    sources=[s for i in ids for s in _sources_of(items[i])],
+                    sources=_unique_sources(s for i in ids for s in _sources_of(items[i])),
                     original_url=items[ids[0]].url,
                 )
             )

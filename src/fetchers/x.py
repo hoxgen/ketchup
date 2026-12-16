@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import html
 import json
 import logging
 from datetime import UTC, datetime, timedelta
@@ -94,7 +95,7 @@ def _tweet_to_raw_item(
 ) -> RawItem:
     metrics = tweet.get("public_metrics", {})
     # Posts over 280 chars come truncated in `text`; the full text is in note_tweet.
-    text = (tweet.get("note_tweet") or {}).get("text") or tweet.get("text", "")
+    text = html.unescape((tweet.get("note_tweet") or {}).get("text") or tweet.get("text", ""))
     return RawItem(
         source_type="x",
         source_name=source_name or f"@{handle}",
@@ -227,9 +228,9 @@ class XFetcher(BaseFetcher):
             author = users.get(tweet["author_id"], {})
             handle = author.get("username", "unknown")
             name = author.get("name", handle)
-            items.append(
-                _tweet_to_raw_item(tweet, handle, name, source_name=f"X search: {search.query}")
-            )
+            item = _tweet_to_raw_item(tweet, handle, name)
+            item.metadata["search"] = search.query
+            items.append(item)
         return items
 
     async def fetch(self, since: datetime) -> list[RawItem]:
