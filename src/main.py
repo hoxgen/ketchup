@@ -275,16 +275,15 @@ def localized_content(row: dict, lang: str, variant: str | None = None) -> tuple
 def content_variants(row: dict, lang: str) -> list[dict]:
     """Model variants of the language for the comparison switch: [{key, label}].
 
-    A translation is labelled by its translating model, the original by its abstract model."""
+    The original is labelled by its synthesis model, a translation by its translating model,
+    a variant by its model (it wrote the texts and, in other languages, translated them)."""
     source_lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
     translations = json.loads(row.get("translations") or "{}")
     base = json.loads(row["content"]) if lang == source_lang else translations.get(lang)
     out = []
     if base:
         meta = base.get("meta", {})
-        out.append(
-            {"key": lang, "label": meta.get("translated_by") or meta.get("abstracts_by") or "—"}
-        )
+        out.append({"key": lang, "label": meta.get("translated_by") or meta.get("model") or "—"})
     for key in sorted(translations):
         if key.startswith(f"{lang}@"):
             out.append({"key": key, "label": key.split("@", 1)[1]})

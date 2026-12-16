@@ -100,9 +100,11 @@ libraries are removed), models on `/mnt/fast/src/.ollama-models`, service
 step is skipped.
 
 To compare models, add variants of an issue; the digest page then shows a switch
-(EN: who wrote the abstracts, CS: who translated):
+("Texts by": the same selection and headlines, summaries and abstracts by that model;
+its Czech variant is that model's translation of its own English text):
 
-    run_pipeline.py -d design --abstracts 3 --model gemma3:12b          # en@gemma3:12b
+    run_pipeline.py -d design --rewrite 3 --model gemma3:12b \
+        --base-url http://127.0.0.1:11434/v1                            # en@gemma3:12b
     run_pipeline.py -d design --translate 3 --model gemma3:12b \
         --base-url http://127.0.0.1:11434/v1                            # cs@gemma3:12b
 
