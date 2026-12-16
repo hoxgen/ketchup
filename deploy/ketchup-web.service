@@ -1,0 +1,16 @@
+[Unit]
+Description=Ketchup digest web server
+
+[Service]
+WorkingDirectory=%h/apps/ketchup
+EnvironmentFile=%h/.config/ketchup/env
+Environment=DATABASE_PATH=%h/.local/share/ketchup/ketchup.db
+ExecStart=%h/apps/ketchup/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8200
+Restart=always
+RestartSec=3
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

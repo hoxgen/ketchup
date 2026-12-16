@@ -1,6 +1,6 @@
 import json
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -24,7 +24,7 @@ def _make_sample_items() -> list[RawItem]:
             metadata={
                 "sources": [
                     {"source_type": "hackernews", "source_name": "Hacker News", "score": 250},
-                    {"source_type": "reddit", "source_name": "r/webdev", "score": 150},
+                    {"source_type": "rss", "source_name": "Some Blog", "score": None},
                 ]
             },
         ),
@@ -121,16 +121,14 @@ async def test_synthesize_success(tmp_path):
 
     mock_create = AsyncMock(return_value=mock_response)
 
-    with patch("src.processing.synthesizer.AsyncOpenAI") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = mock_create
-        mock_client_cls.return_value = mock_client
-
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = mock_create
+    if True:
         items = _make_sample_items()
         result = await synthesize(
             items=items,
             system_prompt_file=str(prompt_file),
-            api_key="sk-test",
+            client=mock_client,
             model="gpt-4o-mini",
         )
 
@@ -173,15 +171,14 @@ async def test_synthesize_retries_on_invalid_json(tmp_path):
 
     mock_create = AsyncMock(side_effect=[mock_response_bad, mock_response_good])
 
-    with patch("src.processing.synthesizer.AsyncOpenAI") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = mock_create
-        mock_client_cls.return_value = mock_client
-
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = mock_create
+    if True:
         result = await synthesize(
             items=_make_sample_items(),
             system_prompt_file=str(prompt_file),
-            api_key="sk-test",
+            client=mock_client,
+            model="gpt-4o-mini",
             max_retries=2,
         )
 
@@ -206,16 +203,15 @@ async def test_synthesize_fails_after_max_retries(tmp_path):
 
     mock_create = AsyncMock(return_value=mock_response)
 
-    with patch("src.processing.synthesizer.AsyncOpenAI") as mock_client_cls:
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = mock_create
-        mock_client_cls.return_value = mock_client
-
+    mock_client = MagicMock()
+    mock_client.chat.completions.create = mock_create
+    if True:
         with pytest.raises(RuntimeError, match="LLM synthesis failed"):
             await synthesize(
                 items=_make_sample_items(),
                 system_prompt_file=str(prompt_file),
-                api_key="sk-test",
+                client=mock_client,
+                model="gpt-4o-mini",
                 max_retries=2,
             )
 
@@ -225,7 +221,8 @@ async def test_synthesize_missing_prompt_file():
         await synthesize(
             items=_make_sample_items(),
             system_prompt_file="/nonexistent/prompt.md",
-            api_key="sk-test",
+            client=MagicMock(),
+            model="gpt-4o-mini",
         )
 
 

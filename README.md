@@ -1,105 +1,76 @@
 # Ketchup
 
-AI-generated weekly news digests from community sources (Reddit, Hacker News, RSS).
+A weekly AI-written news digest for personal use. It fetches stories from Hacker News
+(Algolia API) and RSS feeds, deduplicates them by URL, lets a cheap LLM score relevance
+(triage), and lets a stronger LLM write the digest. The web app shows the digests and exports
+them as epub.
 
-Fetches posts from configured sources, deduplicates by URL, sends them to an LLM for synthesis, and publishes a structured digest as a web page and static HTML.
+```
+fetch (HN + RSS) → dedup → triage (LLM, 1–5) → synthesis (LLM, JSON) → SQLite → web / epub
+```
 
-## Quick Start
+## Run locally
 
 ```bash
-# Clone and set up
-git clone https://github.com/hoxgen/ketchup.git
-cd ketchup
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# Configure
-cp .env.example .env
-# Edit .env — set at minimum LLM_API_KEY (OpenAI key)
-
-# Generate a digest
-python scripts/run_pipeline.py --digest ux-tech
-
-# View it
-uvicorn src.main:app --port 8000
-# Open http://localhost:8000
+uv sync
+cp .env.example .env        # set LLM_API_KEY, or LLM_BASE_URL for a local model
+uv run scripts/run_pipeline.py -d design --fetch-only   # test sources, no LLM
+uv run scripts/run_pipeline.py -d design                # generate a digest now
+uv run uvicorn src.main:app --reload --port 8000        # http://localhost:8000
 ```
+
+Without `-d`, `run_pipeline.py` generates only the digests that are due by their `schedule`.
+
+## Deploy (ProDesk, Tailscale only)
+
+```bash
+deploy/install.sh
+```
+
+The script clones the repo into `~/apps/ketchup`, installs dependencies, and enables two
+systemd user units:
+
+- `ketchup-web.service`: uvicorn on `127.0.0.1:8200`, published with `tailscale serve`
+  at `https://<host>.<tailnet>.ts.net:8200` (tailnet only, HTTPS).
+- `ketchup-digest.timer`: runs `run_pipeline.py` every hour; it generates a digest only
+  when one is due (default Sunday 20:00 Europe/Prague).
+
+Secrets: `~/.config/ketchup/env`. Database: `~/.local/share/ketchup/ketchup.db`.
+Update: `git -C ~/apps/ketchup pull && ~/apps/ketchup/deploy/install.sh`.
+Logs: `journalctl --user -u ketchup-web -u ketchup-digest`.
 
 ## Configuration
 
-### `.env` — secrets and infrastructure
+- `.env` / `~/.config/ketchup/env`: LLM endpoint and key, paths. See `.env.example`.
+- `config.yaml`: digests, their sources, schedule and prompts.
+- `prompts/`: system prompts for triage and synthesis.
 
-| Variable | Required | Description |
-|---|---|---|
-| `LLM_API_KEY` | Yes | OpenAI API key |
-| `LLM_MODEL` | No | Model to use (default: `gpt-4o-mini`) |
-| `REDDIT_USER_AGENT` | No | User-Agent for Reddit API (default: `ketchup/0.1`) |
-| `DATABASE_PATH` | No | SQLite path (default: `data/ketchup.db`) |
-| `DIGEST_OUTPUT_DIR` | No | Static HTML output (default: `data/digests`) |
+### Local LLM
 
-### `config.yaml` — digest definitions
-
-Each digest defines its sources (subreddits, HN filters, RSS feeds), schedule, and LLM prompt. See the included `ux-tech` digest as an example.
-
-## Commands
+The LLM client speaks the OpenAI-compatible API, so a local server works without code
+changes:
 
 ```bash
-# Generate digest
-python scripts/run_pipeline.py --digest ux-tech
-
-# Run all configured digests
-python scripts/run_pipeline.py
-
-# Start web server (development)
-uvicorn src.main:app --reload --port 8000
-
-# Test fetchers manually
-python scripts/test_fetch.py --source hackernews
-python scripts/test_fetch.py --source reddit
-python scripts/test_fetch.py --source rss
-
-# Run tests
-pytest
-
-# Lint and format
-ruff check .
-ruff format .
+LLM_BASE_URL=http://localhost:11434/v1   # Ollama
+LLM_MODEL=qwen3:8b
 ```
 
-## Project Structure
+Set `triage_model` in `config.yaml` to the same local model, or remove it.
 
+## Routes
+
+| Route | What |
+|---|---|
+| `/` | latest digest |
+| `/archive?feed=<id>` | list of digests |
+| `/<id>/latest`, `/<id>/<n>` | one digest |
+| `/<id>/<n>/epub` | epub download |
+| `/api/digest/<id>/latest` | JSON |
+| `/debug/items?days=7&source=rss` | everything fetched, with scores |
+
+## Development
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format .
 ```
-src/
-  config.py              # Settings (.env) + digest config (config.yaml)
-  models.py              # RawItem, DigestOutput and sub-models
-  main.py                # FastAPI web server
-  pipeline.py            # Pipeline orchestrator
-  db/
-    database.py          # SQLite async wrapper
-    migrations.py        # Schema definition
-  fetchers/
-    base.py              # BaseFetcher ABC
-    reddit.py            # Reddit JSON API
-    hackernews.py        # HN Algolia API
-    rss.py               # RSS/Atom via feedparser
-  processing/
-    url_normalizer.py    # URL normalization for dedup
-    aggregator.py        # Dedup + cross-source merge
-    synthesizer.py       # OpenAI LLM synthesis
-  publishing/
-    html_generator.py    # Static HTML generation
-
-templates/               # Jinja2 templates (base, digest, archive)
-static/                  # CSS + JS
-prompts/                 # LLM system prompts per digest
-scripts/                 # CLI tools
-```
-
-## Stack
-
-Python 3.12+, FastAPI, SQLite (aiosqlite), Jinja2, httpx, feedparser, OpenAI API, Pydantic
-
-## License
-
-Private project.

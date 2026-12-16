@@ -1,5 +1,5 @@
-import os
-import tempfile
+import io
+from html import escape
 
 from ebooklib import epub
 
@@ -10,86 +10,77 @@ def epub_filename(digest_type: str, number: int) -> str:
     return f"ketchup-{digest_type}-{number}.epub"
 
 
+def _e(text: object) -> str:
+    """Escape LLM-produced text and URLs for XHTML (a stray '&' breaks the whole book)."""
+    return escape(str(text), quote=True)
+
+
 def generate_epub(
     digest_type: str,
     number: int,
     period_end: str,
     digest: DigestOutput,
+    language: str = "en",
 ) -> bytes:
     """Convert a DigestOutput to epub bytes."""
     book = epub.EpubBook()
     book.set_identifier(f"{digest_type}-{number}")
     book.set_title(f"Ketchup #{number} — {digest_type}")
-    book.set_language("en")
+    book.set_language(language)
 
     chapters: list[epub.EpubHtml] = []
 
-    # Chapter 0: Introduction
-    intro_ch = epub.EpubHtml(title="Introduction", file_name="intro.xhtml", lang="en")
-    intro_ch.content = (
-        f"<html><body>"
-        f"<h1>Ketchup #{number}</h1>"
-        f"<p><em>Week of {period_end}</em></p>"
-        f"<p>{digest.intro}</p>"
-        f"<p>Sources: {digest.meta.sources_processed} · "
-        f"Items fetched: {digest.meta.items_fetched} · "
-        f"Selected: {digest.meta.items_selected} · "
-        f"Model: {digest.meta.model}</p>"
-        f"</body></html>"
-    )
-    book.add_item(intro_ch)
-    chapters.append(intro_ch)
-
-    # One chapter per section
-    for i, section in enumerate(digest.sections):
-        items_html = ""
-        for item in section.items:
-            sources_parts = []
-            for s in item.sources:
-                score_str = f" ({s.score} claps)" if s.score else ""
-                sources_parts.append(f'<a href="{s.url}">{s.platform}{score_str}</a>')
-            sources_html = " · ".join(sources_parts)
-
-            items_html += (
-                f"<article style='margin-bottom:2em;'>"
-                f"<h2><a href='{item.original_url}'>{item.headline}</a></h2>"
-                f"<p>{item.summary}</p>"
-                f"<p><em>Why it matters:</em> {item.why_it_matters}</p>"
-                f"<p>{sources_html}</p>"
-                f"</article>"
-            )
-
-        ch = epub.EpubHtml(title=section.title, file_name=f"section-{i}.xhtml", lang="en")
-        ch.content = f"<html><body><h1>{section.title}</h1>{items_html}</body></html>"
+    def add_chapter(title: str, file_name: str, body: str) -> None:
+        ch = epub.EpubHtml(title=title, file_name=file_name, lang=language)
+        ch.content = f"<html><body>{body}</body></html>"
         book.add_item(ch)
         chapters.append(ch)
 
-    # Honorable Mentions chapter
+    meta = digest.meta
+    add_chapter(
+        "Introduction",
+        "intro.xhtml",
+        f"<h1>Ketchup #{number}</h1>"
+        f"<p><em>Week of {_e(period_end)}</em></p>"
+        f"<p>{_e(digest.intro)}</p>"
+        f"<p>Sources: {meta.sources_processed} · Items fetched: {meta.items_fetched} · "
+        f"Selected: {meta.items_selected} · Model: {_e(meta.model)}</p>",
+    )
+
+    for i, section in enumerate(digest.sections):
+        items_html = ""
+        for item in section.items:
+            sources_html = " · ".join(
+                f'<a href="{_e(s.url)}">{_e(s.source_name or s.platform)}</a>' for s in item.sources
+            )
+            items_html += (
+                "<article>"
+                f'<h2><a href="{_e(item.original_url)}">{_e(item.headline)}</a></h2>'
+                f"<p>{_e(item.summary)}</p>"
+                f"<p><em>Why it matters:</em> {_e(item.why_it_matters)}</p>"
+                f"<p>{sources_html}</p>"
+                "</article>"
+            )
+        add_chapter(
+            section.title, f"section-{i}.xhtml", f"<h1>{_e(section.title)}</h1>{items_html}"
+        )
+
     if digest.honorable_mentions:
-        mentions_html = "<ul>" + "".join(
-            f'<li><a href="{m.url}">{m.headline}</a> <em>({m.platform})</em></li>'
+        mentions = "".join(
+            f'<li><a href="{_e(m.url)}">{_e(m.headline)}</a> <em>({_e(m.platform)})</em></li>'
             for m in digest.honorable_mentions
-        ) + "</ul>"
-        mentions_ch = epub.EpubHtml(
-            title="Honorable Mentions", file_name="mentions.xhtml", lang="en"
         )
-        mentions_ch.content = (
-            f"<html><body><h1>Honorable Mentions</h1>{mentions_html}</body></html>"
+        add_chapter(
+            "Honorable Mentions",
+            "mentions.xhtml",
+            f"<h1>Honorable Mentions</h1><ul>{mentions}</ul>",
         )
-        book.add_item(mentions_ch)
-        chapters.append(mentions_ch)
 
     book.toc = tuple(chapters)
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
-    book.spine = ["nav"] + chapters
+    book.spine = ["nav", *chapters]
 
-    # Write to temp file and read back as bytes
-    with tempfile.NamedTemporaryFile(suffix=".epub", delete=False) as f:
-        tmp_path = f.name
-    try:
-        epub.write_epub(tmp_path, book)
-        with open(tmp_path, "rb") as f:
-            return f.read()
-    finally:
-        os.unlink(tmp_path)
+    buf = io.BytesIO()
+    epub.write_epub(buf, book)
+    return buf.getvalue()

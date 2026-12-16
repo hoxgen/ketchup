@@ -32,7 +32,9 @@ def last_scheduled_occurrence(schedule: str) -> datetime:
     """
     parts = schedule.split(":")
     if len(parts) != 4 or parts[0] != "weekly":
-        raise ValueError(f"Unsupported schedule format: {schedule!r}. Expected 'weekly:<day>:<HH>:<MM>'.")
+        raise ValueError(
+            f"Unsupported schedule format: {schedule!r}. Expected 'weekly:<day>:<HH>:<MM>'."
+        )
 
     _, day_name, hour_str, minute_str = parts
     target_weekday = _WEEKDAYS.get(day_name.lower())

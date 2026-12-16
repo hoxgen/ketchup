@@ -1,5 +1,6 @@
 import json
 import logging
+import sqlite3
 from datetime import UTC, datetime
 
 from src.db.database import Database
@@ -113,6 +114,6 @@ async def _store_item(item: RawItem, db: Database) -> bool:
             ),
         )
         return True
-    except Exception:
-        # IntegrityError = already exists (normalized_url unique constraint)
+    except sqlite3.IntegrityError:
+        # Already stored by an earlier run (normalized_url unique constraint)
         return False

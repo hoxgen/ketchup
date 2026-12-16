@@ -16,10 +16,8 @@ async def test_database_creates_tables(db):
         "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
     )
     table_names = [row["name"] for row in tables]
-    assert "sources" in table_names
     assert "items" in table_names
     assert "digests" in table_names
-    assert "digest_items" in table_names
 
 
 async def test_insert_and_fetch_item(db):

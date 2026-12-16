@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from src.config import HackerNewsSearchQuery
 from src.fetchers.base import BaseFetcher
 from src.models import RawItem
 
@@ -33,8 +34,12 @@ def _hit_to_raw_item(hit: dict, source_name: str = "Hacker News") -> RawItem:
 
 
 class HackerNewsFetcher(BaseFetcher):
-    def __init__(self, min_points: int = 20, hits_per_page: int = 100,
-                 searches: list | None = None):
+    def __init__(
+        self,
+        min_points: int = 20,
+        hits_per_page: int = 100,
+        searches: list[HackerNewsSearchQuery] | None = None,
+    ):
         self.min_points = min_points
         self.hits_per_page = hits_per_page
         self.searches = searches or []
@@ -49,12 +54,17 @@ class HackerNewsFetcher(BaseFetcher):
             "numericFilters": f"created_at_i>{since_ts},points>={self.min_points}",
             "hitsPerPage": self.hits_per_page,
         }
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            return await self._fetch_all(client, params, since_ts, all_items)
+
+    async def _fetch_all(
+        self, client: httpx.AsyncClient, params: dict, since_ts: int, all_items: list[RawItem]
+    ) -> list[RawItem]:
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.get(HN_ALGOLIA_URL, params=params)
-                response.raise_for_status()
+            response = await client.get(HN_ALGOLIA_URL, params=params)
+            response.raise_for_status()
             for hit in response.json().get("hits", []):
-                if hit.get("points", 0) >= self.min_points:
+                if (hit.get("points") or 0) >= self.min_points:
                     all_items.append(_hit_to_raw_item(hit))
             logger.info("HN top stories: %d items (min_points=%d)", len(all_items), self.min_points)
         except httpx.HTTPError as e:
@@ -70,19 +80,20 @@ class HackerNewsFetcher(BaseFetcher):
                 "hitsPerPage": 50,
             }
             try:
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    resp = await client.get(HN_ALGOLIA_URL, params=search_params)
-                    resp.raise_for_status()
+                resp = await client.get(HN_ALGOLIA_URL, params=search_params)
+                resp.raise_for_status()
                 hits = resp.json().get("hits", [])
                 new = 0
                 for hit in hits:
                     oid = hit.get("objectID", "")
-                    if oid in seen_ids or hit.get("points", 0) < sq.min_points:
+                    if oid in seen_ids or (hit.get("points") or 0) < sq.min_points:
                         continue
                     seen_ids.add(oid)
                     all_items.append(_hit_to_raw_item(hit, source_name=f"HN search: {sq.query}"))
                     new += 1
-                logger.info("HN search '%s': %d new items (min_points=%d)", sq.query, new, sq.min_points)
+                logger.info(
+                    "HN search '%s': %d new items (min_points=%d)", sq.query, new, sq.min_points
+                )
             except httpx.HTTPError as e:
                 logger.warning("HN Algolia search '%s' error: %s", sq.query, e)
 

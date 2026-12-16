@@ -51,6 +51,7 @@ class TestLastScheduledOccurrence:
 class TestIsDigestDue:
     def _make_config(self, schedule="weekly:sunday:20:00"):
         from src.config import DigestConfig, LLMConfig, SourcesConfig
+
         return DigestConfig(
             name="Test",
             language="en",

@@ -1,39 +1,13 @@
+# Digest definitions. Secrets and LLM endpoint live in .env (see .env.example).
+# Removed sources (2026-12): Reddit (unauthenticated JSON API now blocked), X via RSSHub
+# (needed session cookies), A List Apart and chriscoyier.net (403 for non-browser clients).
 digests:
-  # tech:                           # post-MVP: broader dev/engineering digest
-  #   name: "Tech"
-  #   language: en
-  #   schedule: "weekly:sunday:20:00"
-  #   max_items: 12
-  #   sources:
-  #     reddit:
-  #       subreddits:
-  #         - { name: "r/webdev", min_score: 10 }
-  #         - { name: "r/javascript", min_score: 15 }
-  #         - { name: "r/LocalLLaMA", min_score: 10 }
-  #         - { name: "r/MachineLearning", min_score: 10 }
-  #       fetch_limit: 50
-  #       timeframe: "week"
-  #     hackernews:
-  #       min_points: 20
-  #       hits_per_page: 100
-  #     rss:
-  #       feeds:
-  #         - url: "https://simonwillison.net/atom/everything/"
-  #   llm:
-  #     system_prompt_file: "prompts/tech.md"
-
   design:
     name: "UX & AI Weekly"
     language: en
     schedule: "weekly:sunday:20:00"
     max_items: 12
     sources:
-      reddit:
-        subreddits:
-          - { name: "r/userexperience", min_score: 10 }
-          - { name: "r/MachineLearning", min_score: 25 }  # AI context for designers
-        fetch_limit: 50
-        timeframe: "week"
       hackernews:
         min_points: 15            # triage handles relevance, threshold is just noise floor
         hits_per_page: 100
@@ -47,7 +21,6 @@ digests:
       rss:
         feeds:
           - { url: "https://www.nngroup.com/feed/rss/",            name: "Nielsen Norman Group" }
-          - { url: "https://alistapart.com/main/feed/",           name: "A List Apart" }
           - { url: "https://www.smashingmagazine.com/feed/",      name: "Smashing Magazine" }
           - { url: "https://css-tricks.com/feed/",                name: "CSS-Tricks" }
           - { url: "https://tympanus.net/codrops/feed/",          name: "Codrops" }
@@ -57,7 +30,6 @@ digests:
           - { url: "https://uxmag.com/feed",                      name: "UX Magazine" }
           - { url: "https://www.densediscovery.com/feed/",        name: "Dense Discovery" }
           - { url: "https://bradfrost.com/feed/",                 name: "Brad Frost" }
-          - { url: "https://chriscoyier.net/feed/",               name: "Chris Coyier" }
           - { url: "https://uxdesign.cc/feed",                    name: "UX Collective" }
           - { url: "https://www.theverge.com/rss/design/index.xml", name: "The Verge" }
           - { url: "https://feeds.arstechnica.com/arstechnica/technology-lab", name: "Ars Technica" }
@@ -66,20 +38,9 @@ digests:
           - { url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en", name: "Google News: Vibe Design" }
           - { url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en", name: "Google News: UX Tools" }
           - { url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en", name: "Google News: Accessibility" }
-          # X/Twitter accounts via RSSHub (requires docker-compose up, see scripts/setup_rsshub.sh)
-          - url: "http://localhost:1200/twitter/user/lukew"     # Luke Wroblewski — UX/product design
-          - url: "http://localhost:1200/twitter/user/jmspool"   # Jared Spool — UX research
-          - url: "http://localhost:1200/twitter/user/brad_frost" # Brad Frost — design systems
-          - url: "http://localhost:1200/twitter/user/danmall"   # Dan Mall — design systems
-      medium:
-        feeds:
-          - url: "https://uxdesign.cc/feed"
-            name: "UX Collective"                               # editorial, curated team
-        max_items_per_feed: 15
-        fetch_claps: false                                      # Medium blocks scraping
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
-      triage_model: gpt-4o-mini    # cheap model is fine for 1-5 scoring
+      triage_model: gpt-4.1-mini   # cheap model is fine for 1-5 scoring; remove to use LLM_MODEL
       triage_min_relevance: 2
       triage_min_pass: 25

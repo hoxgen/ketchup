@@ -6,8 +6,8 @@ from pydantic import BaseModel
 
 @dataclass
 class RawItem:
-    source_type: str  # "reddit" | "hackernews" | "rss"
-    source_name: str  # "r/webdev" | "Hacker News" | "Simon Willison"
+    source_type: str  # "hackernews" | "rss"
+    source_name: str  # "Hacker News" | "Simon Willison"
     external_id: str
     url: str
     title: str
@@ -21,8 +21,8 @@ class RawItem:
 
 
 class DigestSource(BaseModel):
-    platform: str  # "hackernews" | "reddit" | "rss" | "medium"
-    source_name: str | None = None  # e.g. "Smashing Magazine", "r/userexperience", "Hacker News"
+    platform: str  # "hackernews" | "rss" (older digests: "reddit", "medium")
+    source_name: str | None = None  # e.g. "Smashing Magazine", "Hacker News"
     url: str
     score: int | None = None
     comment_count: int | None = None
@@ -51,15 +51,16 @@ class HonorableMention(BaseModel):
 
 
 class DigestMeta(BaseModel):
-    sources_processed: int
-    items_fetched: int
-    items_selected: int
-    model: str
-    generated_at: str
+    # Filled in by the pipeline, not trusted from the model output.
+    sources_processed: int = 0
+    items_fetched: int = 0
+    items_selected: int = 0
+    model: str = ""
+    generated_at: str = ""
 
 
 class DigestOutput(BaseModel):
     intro: str
     sections: list[DigestSection]
-    honorable_mentions: list[HonorableMention]
-    meta: DigestMeta
+    honorable_mentions: list[HonorableMention] = []
+    meta: DigestMeta = DigestMeta()

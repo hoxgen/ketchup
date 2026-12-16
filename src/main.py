@@ -1,38 +1,24 @@
-import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src.config import AppSettings, load_digest_configs
+from src.config import ROOT, AppSettings, DigestConfig, load_digest_configs
 from src.db.database import Database
 from src.models import DigestOutput
-from src.pipeline import run_digest_pipeline
 from src.publishing.epub_generator import epub_filename, generate_epub
-from src.scheduler import is_digest_due
 
 logger = logging.getLogger(__name__)
 
+# Digest generation runs outside the web process (systemd timer → scripts/run_pipeline.py),
+# so the server only reads the database.
 db: Database | None = None
-digest_configs: dict = {}
-
-
-async def _run_due_digests(settings: AppSettings, database: Database) -> None:
-    """Check all digests and run any that are due. Runs as a background task."""
-    configs = load_digest_configs(Path("config.yaml"))
-    for digest_id, digest_config in configs.items():
-        try:
-            if not await is_digest_due(digest_id, digest_config, database):
-                continue
-            logger.info("Digest '%s' is due — starting pipeline in background", digest_id)
-            await run_digest_pipeline(digest_id, digest_config, settings, database)
-        except Exception:
-            logger.exception("Background pipeline failed for '%s'", digest_id)
+digest_configs: dict[str, DigestConfig] = {}
 
 
 @asynccontextmanager
@@ -42,20 +28,22 @@ async def lifespan(app: FastAPI):
     db = Database(settings.database_path)
     await db.initialize()
     logger.info("Database initialized at %s", settings.database_path)
-    digest_configs = load_digest_configs(Path("config.yaml"))
-    asyncio.create_task(_run_due_digests(settings, db))
+    digest_configs = load_digest_configs(settings.config_path)
     yield
-    if db:
-        await db.close()
+    await db.close()
 
 
 app = FastAPI(title="Ketchup", description="AI-generated news digests", lifespan=lifespan)
 
-templates = Jinja2Templates(directory="templates")
-app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory=ROOT / "templates")
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
-from src.publishing.html_generator import _urlhost
+def _urlhost(url: str) -> str:
+    host = urlparse(url).netloc
+    return host.removeprefix("www.") or url
+
+
 templates.env.filters["urlhost"] = _urlhost
 
 
@@ -103,7 +91,8 @@ async def get_latest_digest(request: Request, digest_type: str):
     )
     if not rows:
         return templates.TemplateResponse(
-            request, "archive.html",
+            request,
+            "archive.html",
             {"digests": [], "feeds": _feeds(), "active_feed": digest_type},
         )
     return await get_digest(request, digest_type, rows[0]["number"])
@@ -117,6 +106,7 @@ def _epub_response(row: dict) -> Response:
         number=row["number"],
         period_end=row["period_end"],
         digest=digest_output,
+        language=cfg.language if (cfg := digest_configs.get(row["digest_type"])) else "en",
     )
     filename = epub_filename(row["digest_type"], row["number"])
     return Response(
@@ -226,30 +216,8 @@ async def api_latest_digest(digest_type: str):
 
 @app.get("/styleguide", response_class=HTMLResponse)
 async def styleguide(request: Request):
+    """Design kit: tokens and components."""
     return templates.TemplateResponse(request, "styleguide.html", {})
-
-
-@app.get("/alt", response_class=HTMLResponse)
-async def alt_index(request: Request):
-    """Experimental masonry headline layout."""
-    all_items = []
-    for digest_id in digest_configs:
-        rows = await db.execute_fetchall(
-            "SELECT * FROM digests WHERE digest_type = ? ORDER BY number DESC LIMIT 1",
-            (digest_id,),
-        )
-        if not rows:
-            continue
-        digest = dict(rows[0])
-        content = json.loads(digest["content"])
-        for section in content.get("sections", []):
-            for item in section.get("items", []):
-                item["_digest_type"] = digest_id
-                all_items.append(item)
-    return templates.TemplateResponse(
-        request, "alt.html",
-        {"items": all_items, "feeds": _feeds(), "active_feed": None},
-    )
 
 
 @app.get("/health")
