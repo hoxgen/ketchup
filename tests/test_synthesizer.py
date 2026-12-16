@@ -232,3 +232,47 @@ def test_digest_output_validates():
     assert digest.sections[0].items[0].headline == "Great Article About AI"
     assert digest.sections[0].items[0].difficulty == "quick_read"
     assert digest.honorable_mentions[0].platform == "rss"
+    assert digest.voices_from_x == []
+
+
+def test_tweet_card_strips_leading_at_from_handle():
+    from src.models import TweetCard
+
+    card = TweetCard(
+        tweet_text="x",
+        author_handle="@lukew",
+        author_name="Luke W",
+        context="y",
+        tweet_url="https://x.com/lukew/status/1",
+        metrics={"likes": 0, "reposts": 0, "replies": 0},
+    )
+    assert card.author_handle == "lukew"
+
+
+def test_digest_output_parses_voices_from_x():
+    payload = {
+        **VALID_DIGEST_JSON,
+        "voices_from_x": [
+            {
+                "tweet_text": "Design is about trade-offs.",
+                "author_handle": "lukew",
+                "author_name": "Luke Wroblewski",
+                "context": "A useful reframing for teams arguing over pixel details.",
+                "tweet_url": "https://x.com/lukew/status/1",
+                "metrics": {"likes": 420, "reposts": 42, "replies": 15},
+            },
+            {
+                "tweet_text": "Prototypes > wireframes when uncertainty is high.",
+                "author_handle": "figma",
+                "author_name": "Figma",
+                "context": "Direct pushback on low-fi-first orthodoxy.",
+                "tweet_url": "https://x.com/figma/status/2",
+                "metrics": {"likes": 120, "reposts": 9, "replies": 3},
+            },
+        ],
+    }
+    digest = DigestOutput(**payload)
+    assert len(digest.voices_from_x) == 2
+    assert digest.voices_from_x[0].author_handle == "lukew"
+    assert digest.voices_from_x[0].metrics.likes == 420
+    assert digest.voices_from_x[1].metrics.reposts == 9

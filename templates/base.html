@@ -4,16 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Ketchup{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
     <header class="site-header">
         <div class="container">
-            <a href="/" class="site-title">Ketchup</a>
-            {% if feeds is defined and feeds %}
-            {% from "components/feed_tabs.html" import feed_tabs %}
-            {{ feed_tabs(feeds, active_feed) }}
-            {% endif %}
+            <a href="/" class="site-title">Ketchup!</a>
             <nav>
                 <a href="/archive{% if active_feed %}?feed={{ active_feed }}{% endif %}">Archive</a>
             </nav>

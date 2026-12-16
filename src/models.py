@@ -1,13 +1,13 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 @dataclass
 class RawItem:
-    source_type: str  # "hackernews" | "rss"
-    source_name: str  # "Hacker News" | "Simon Willison"
+    source_type: str  # "hackernews" | "rss" | "reddit" | "x"
+    source_name: str  # "Hacker News" | "Simon Willison" | "r/UXDesign" | "@lukew"
     external_id: str
     url: str
     title: str
@@ -21,7 +21,7 @@ class RawItem:
 
 
 class DigestSource(BaseModel):
-    platform: str  # "hackernews" | "rss" (older digests: "reddit", "medium")
+    platform: str  # "hackernews" | "rss" | "reddit" | "x" (older digests: "medium")
     source_name: str | None = None  # e.g. "Smashing Magazine", "Hacker News"
     url: str
     score: int | None = None
@@ -32,10 +32,10 @@ class DigestSource(BaseModel):
 class DigestItem(BaseModel):
     headline: str
     summary: str
-    why_it_matters: str
-    tags: list[str]
-    difficulty: str  # "quick_read" | "deep_dive" | "technical" | "discussion"
-    sources: list[DigestSource]
+    why_it_matters: str | None = None
+    tags: list[str] = []
+    difficulty: str | None = None  # "quick_read" | "deep_dive" | "technical" | "discussion"
+    sources: list[DigestSource] = []
     original_url: str
 
 
@@ -50,6 +50,26 @@ class HonorableMention(BaseModel):
     platform: str
 
 
+class TweetMetrics(BaseModel):
+    likes: int = 0
+    reposts: int = 0
+    replies: int = 0
+
+
+class TweetCard(BaseModel):
+    tweet_text: str
+    author_handle: str
+    author_name: str
+    context: str = ""
+    tweet_url: str
+    metrics: TweetMetrics = TweetMetrics()
+
+    @field_validator("author_handle", mode="before")
+    @classmethod
+    def _strip_at(cls, v: str) -> str:
+        return v.lstrip("@") if isinstance(v, str) else v
+
+
 class DigestMeta(BaseModel):
     # Filled in by the pipeline, not trusted from the model output.
     sources_processed: int = 0
@@ -57,10 +77,13 @@ class DigestMeta(BaseModel):
     items_selected: int = 0
     model: str = ""
     generated_at: str = ""
+    items_by_source: dict[str, int] = {}
+    selected_by_source: dict[str, int] = {}
 
 
 class DigestOutput(BaseModel):
     intro: str
     sections: list[DigestSection]
     honorable_mentions: list[HonorableMention] = []
+    voices_from_x: list[TweetCard] = []
     meta: DigestMeta = DigestMeta()

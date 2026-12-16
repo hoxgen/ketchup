@@ -1,13 +1,20 @@
 # Ketchup
 
 A weekly AI-written news digest for personal use. It fetches stories from Hacker News
-(Algolia API) and RSS feeds, deduplicates them by URL, lets a cheap LLM score relevance
-(triage), and lets a stronger LLM write the digest. The web app shows the digests and exports
-them as epub.
+(Algolia API), RSS feeds, Reddit and X, deduplicates them by URL, lets a cheap LLM score
+relevance (triage), and lets a stronger LLM write the digest. The web app shows the digests
+and exports them as epub.
 
 ```
-fetch (HN + RSS) → dedup → triage (LLM, 1–5) → synthesis (LLM, JSON) → SQLite → web / epub
+daily:  fetch (HN, RSS, Reddit, X) → dedup → SQLite items
+weekly: items of the window → triage (LLM, 1–5) → synthesis (LLM, JSON) → SQLite → web / epub
 ```
+
+Reddit and X are optional and skipped without credentials:
+
+- Reddit: an OAuth app of type "script" (`REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`).
+- X: API v2 app-only bearer token (`X_API_BEARER_TOKEN`). The API is pay-per-use;
+  responses are cached for 24 h in `<data dir>/cache/x_api`.
 
 ## Run locally
 
@@ -32,8 +39,8 @@ systemd user units:
 
 - `ketchup-web.service`: uvicorn on `127.0.0.1:8200`, published with `tailscale serve`
   at `https://<host>.<tailnet>.ts.net:8200` (tailnet only, HTTPS).
-- `ketchup-digest.timer`: runs `run_pipeline.py` every hour; it generates a digest only
-  when one is due (default Sunday 20:00 Europe/Prague).
+- `ketchup-digest.timer`: runs `run_pipeline.py` every hour. It fetches sources once a day
+  and generates a digest when one is due (default Sunday 20:00 Europe/Prague).
 
 Secrets: `~/.config/ketchup/env`. Database: `~/.local/share/ketchup/ketchup.db`.
 Update: `git -C ~/apps/ketchup pull && ~/apps/ketchup/deploy/install.sh`.

@@ -1,6 +1,7 @@
 # CLAUDE.md — Ketchup
 
-Osobní týdenní digest zpráv: HN + RSS → deduplikace → LLM triage → LLM syntéza → SQLite → web/epub.
+Osobní týdenní digest zpráv: HN + RSS + Reddit + X → deduplikace → denně do SQLite;
+jednou týdně LLM triage → LLM syntéza → web/epub.
 Provoz: ProDesk, systemd user služby, přístup jen přes Tailscale (viz README, `deploy/`).
 
 ## Stack
@@ -23,6 +24,6 @@ Provoz: ProDesk, systemd user služby, přístup jen přes Tailscale (viz README
 - Conventional commits; necommitovat s failing testy
 
 ## Odstraněno (2026-12, dohledatelné v gitu)
-Reddit (neautorizované JSON API blokované), X přes RSSHub, Medium fetcher (duplikát RSS),
-statický HTML export, Telegram, experimentální stránky `/alt` a `/styleguide`, plánovací
-a monetizační dokumenty v `docs/`.
+X přes RSSHub (nahrazeno oficiálním API), Medium fetcher (duplikát RSS), statický HTML
+export, Telegram, experimentální stránka `/alt`, plánovací a monetizační dokumenty v `docs/`.
+Reddit jen přes OAuth (anonymní JSON API je blokované). `/styleguide` je kit projektu.

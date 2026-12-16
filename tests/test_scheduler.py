@@ -90,3 +90,47 @@ class TestIsDigestDue:
         db = AsyncMock()
         config = self._make_config(schedule="bogus:format")
         assert await is_digest_due("ux-tech", config, db) is False
+
+
+async def test_is_fetch_due_true_when_never_run(tmp_path):
+    from src.db.database import Database
+    from src.scheduler import is_fetch_due
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        assert await is_fetch_due("design", db, interval_hours=24) is True
+    finally:
+        await db.close()
+
+
+async def test_is_fetch_due_false_when_recent(tmp_path):
+    from src.db.database import Database
+    from src.scheduler import is_fetch_due, mark_fetch_run
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        await mark_fetch_run("design", db)
+        assert await is_fetch_due("design", db, interval_hours=24) is False
+    finally:
+        await db.close()
+
+
+async def test_is_fetch_due_true_when_stale(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from src.db.database import Database
+    from src.scheduler import is_fetch_due
+
+    db = Database(tmp_path / "test.db")
+    await db.initialize()
+    try:
+        stale = (datetime.now(UTC) - timedelta(hours=25)).isoformat()
+        await db.execute(
+            "INSERT INTO fetch_runs (digest_type, last_run_at) VALUES (?, ?)",
+            ("design", stale),
+        )
+        assert await is_fetch_due("design", db, interval_hours=24) is True
+    finally:
+        await db.close()

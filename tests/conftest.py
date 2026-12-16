@@ -16,7 +16,7 @@ def reddit_response_data():
                         "score": 247,
                         "num_comments": 89,
                         "author": "webdev_user",
-                        "created_utc": 1711500000.0,
+                        "created_utc": 1774396800.0,
                         "selftext": "This is a great new feature...",
                         "is_self": False,
                     }
@@ -30,7 +30,7 @@ def reddit_response_data():
                         "score": 5,
                         "num_comments": 12,
                         "author": "react_dev",
-                        "created_utc": 1711400000.0,
+                        "created_utc": 1774310400.0,
                         "selftext": "Check out my new tool...",
                         "is_self": True,
                     }

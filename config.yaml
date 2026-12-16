@@ -1,23 +1,44 @@
-# Digest definitions. Secrets and LLM endpoint live in .env (see .env.example).
-# Removed sources (2026-12): Reddit (unauthenticated JSON API now blocked), X via RSSHub
-# (needed session cookies), A List Apart and chriscoyier.net (403 for non-browser clients).
+# Digest definitions. Secrets and the LLM endpoint live in the env file (see .env.example).
+# Sources without credentials are skipped: Reddit needs REDDIT_CLIENT_ID/SECRET,
+# X needs X_API_BEARER_TOKEN (pay-per-use; responses are cached for 24 h).
+# Removed 2026-12: Medium (duplicated RSS), A List Apart and chriscoyier.net (403).
+
+window_days: 7   # integer number of days all fetchers look back
+
 digests:
   design:
     name: "UX & AI Weekly"
     language: en
     schedule: "weekly:sunday:20:00"
+    description: "Weekly signal for UX/UI designers: research, design systems, AI tooling, and the craft shaping interfaces right now."
     max_items: 12
     sources:
+      reddit:                     # skipped without REDDIT_CLIENT_ID/SECRET
+        subreddits:
+          - { name: "r/userexperience", min_score: 10 }
+          - { name: "r/MachineLearning", min_score: 25 }  # AI context for designers
+          - { name: "r/DesignSystems", min_score: 10 }
+          - { name: "r/UXDesign", min_score: 10 }
+          - { name: "r/prototyping", min_score: 5 }
+          - { name: "r/paperdesign", min_score: 3 }
+        fetch_limit: 50
       hackernews:
         min_points: 15            # triage handles relevance, threshold is just noise floor
         hits_per_page: 100
         searches:
-          - { query: "figma", min_points: 5 }
-          - { query: "design tool", min_points: 5 }
-          - { query: "ux design", min_points: 5 }
-          - { query: "design system", min_points: 5 }
-          - { query: "accessibility", min_points: 8 }
-          - { query: "css", min_points: 10 }
+          # Generic queries — higher floor to filter out weak Show HN / self-promo
+          - { query: "figma", min_points: 20 }
+          - { query: "design tool", min_points: 20 }
+          - { query: "ux design", min_points: 20 }
+          - { query: "design system", min_points: 20 }
+          - { query: "accessibility", min_points: 20 }
+          - { query: "css", min_points: 20 }
+          - { query: "prototyping", min_points: 20 }
+          - { query: "usability", min_points: 20 }
+          # Niche queries — low floor is fine, little spam risk
+          - { query: "design skills", min_points: 3 }
+          - { query: "paper.design OR pencil.dev", min_points: 3 }
+          - { query: "Agent-Driven Interfaces OR A2UI", min_points: 3 }
       rss:
         feeds:
           - { url: "https://www.nngroup.com/feed/rss/",            name: "Nielsen Norman Group" }
@@ -38,9 +59,46 @@ digests:
           - { url: "https://news.google.com/rss/search?q=%22google+stitch%22+OR+%22vibe+design%22&hl=en-US&gl=US&ceid=US:en", name: "Google News: Vibe Design" }
           - { url: "https://news.google.com/rss/search?q=UX+design+tool+release+OR+AI+designer+tool&hl=en-US&gl=US&ceid=US:en", name: "Google News: UX Tools" }
           - { url: "https://news.google.com/rss/search?q=web+accessibility+WCAG+OR+design+system+release&hl=en-US&gl=US&ceid=US:en", name: "Google News: Accessibility" }
+      x:
+        enabled: true
+        handles:
+          # People (15)
+          - lukew
+          - jmspool
+          - nathanacurtis
+          - soleio
+          - bigmediumjosh
+          - brad_frost
+          - danmall
+          - jina
+          - dylanfield
+          - rauchg
+          - idangazit
+          - femkesvs
+          - karrisaarinen
+          - john_maeda
+          - emollick
+          # Product accounts (3)
+          - figma
+          - paper
+          - pencildev
+        searches:
+          # Standard
+          - { query: 'design tool OR "design tools"', min_faves: 10 }
+          - { query: "ux design OR usability", min_faves: 10 }
+          - { query: 'design system OR "design systems"', min_faves: 10 }
+          - { query: "accessibility", min_faves: 10 }
+          - { query: "css", min_faves: 10 }
+          - { query: "prototyping", min_faves: 10 }
+          # Niche
+          - { query: '"design skills"', min_faves: 3 }
+          - { query: '"Agent-Driven Interfaces" OR A2UI', min_faves: 3 }
+        max_tweets_per_handle: 15
+        max_tweets_per_search: 30
+        digest_section_size: 10
     llm:
       system_prompt_file: "prompts/design.md"
       triage_prompt_file: "prompts/triage_design.md"
-      triage_model: gpt-4.1-mini   # cheap model is fine for 1-5 scoring; remove to use LLM_MODEL
+      triage_model: gpt-4o-mini    # cheap model is fine for 1-5 scoring
       triage_min_relevance: 2
       triage_min_pass: 25

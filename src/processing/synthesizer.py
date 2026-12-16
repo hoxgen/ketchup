@@ -1,5 +1,6 @@
 import json
 import logging
+from collections import Counter
 from datetime import UTC, datetime
 
 from openai import AsyncOpenAI
@@ -33,6 +34,13 @@ def _serialize_items(items: list[RawItem]) -> str:
     return json.dumps(serialized, indent=2, ensure_ascii=False)
 
 
+def _selected_by_source(digest: DigestOutput) -> dict[str, int]:
+    platforms = [s.platform for sec in digest.sections for it in sec.items for s in it.sources]
+    platforms += [m.platform for m in digest.honorable_mentions]
+    platforms += ["x"] * len(digest.voices_from_x)
+    return dict(Counter(platforms))
+
+
 async def synthesize(
     items: list[RawItem],
     system_prompt_file: str,
@@ -62,6 +70,7 @@ async def synthesize(
         digest.meta.model = model
         digest.meta.generated_at = datetime.now(UTC).isoformat()
         digest.meta.items_selected = sum(len(section.items) for section in digest.sections)
+        digest.meta.selected_by_source = _selected_by_source(digest)
         logger.info(
             "Digest generated: %d sections, %d items, %d honorable mentions",
             len(digest.sections),
