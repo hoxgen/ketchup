@@ -1,4 +1,11 @@
-from src.models import DigestItem, DigestMeta, DigestOutput, DigestSection, DigestSource, HonorableMention
+from src.models import (
+    DigestItem,
+    DigestMeta,
+    DigestOutput,
+    DigestSection,
+    DigestSource,
+    HonorableMention,
+)
 
 
 def _make_digest() -> DigestOutput:
@@ -47,6 +54,7 @@ def _make_digest() -> DigestOutput:
 
 def test_generate_epub_returns_bytes():
     from src.publishing.epub_generator import generate_epub
+
     result = generate_epub(
         digest_type="design",
         number=7,
@@ -60,6 +68,7 @@ def test_generate_epub_returns_bytes():
 def test_generate_epub_is_valid_epub():
     """epub files are ZIP archives — start with PK magic bytes."""
     from src.publishing.epub_generator import generate_epub
+
     result = generate_epub(
         digest_type="design",
         number=7,
@@ -71,4 +80,5 @@ def test_generate_epub_is_valid_epub():
 
 def test_generate_epub_filename():
     from src.publishing.epub_generator import epub_filename
+
     assert epub_filename("design", 7) == "ketchup-design-7.epub"

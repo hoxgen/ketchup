@@ -9,14 +9,14 @@
         {% for source in item.sources %}
         <a href="{{ source.url }}" class="source-badge source-{{ source.platform }}" target="_blank" rel="noopener">
             {{ source.source_name or (source.url | urlhost) }}
-            {% if source.score %}· {{ source.score }}{% endif %}
-            {% if source.comment_count %}· {{ source.comment_count }} 💬{% endif %}
+            {% if source.score %}· {{ source.score }} pts{% endif %}
+            {% if source.comment_count %}· {{ source.comment_count }} comments{% endif %}
         </a>
         {% endfor %}
     </div>
 
     <p class="item-summary">{{ item.summary }}</p>
 
-    <p class="item-why"><strong>Why this matters:</strong> {{ item.why_it_matters }}</p>
+    <p class="item-why"><strong>Why it matters:</strong> {{ item.why_it_matters }}</p>
 </div>
 {% endmacro %}

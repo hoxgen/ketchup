@@ -20,7 +20,7 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 ## Selection criteria (in priority order)
 
 1. **Relevance** — Does it fit the target topics? Reject anything outside this scope.
-2. **Signal strength** — Prefer items with high HN score/comments or cross-source validation (same topic from multiple sources). Prefer articles from editorially curated sources (NN/g, A List Apart, UX Collective).
+2. **Signal strength** — Prefer items with high HN score/comments or cross-source validation (same topic from multiple sources). Prefer articles from editorially curated sources (NN/g, Smashing Magazine, UX Collective).
 3. **Novelty** — Is this genuinely new insight, or a rehash? Reject listicles ("10 tips for..."), beginner tutorials, and SEO-bait articles with no concrete content.
 4. **Depth** — Prefer original research, strong POV, or concrete analysis over vague opinion.
 
@@ -34,7 +34,7 @@ From the provided list of items (JSON), select the **8–12 most significant** a
 - Summaries must add value beyond the headline — explain what happened and why it matters for designers
 - Never fabricate facts or URLs — only reference content from the provided input
 - Tags should be specific and reusable (e.g. "design-systems", "llm-tools", "accessibility", "visual-design")
-- `source_name` must be the actual publication or community name from the input data (e.g. "Smashing Magazine", "Nielsen Norman Group", "r/userexperience", "Hacker News", "UX Collective", "CSS-Tricks"). Never use generic "rss" or "medium" as source_name.
+- `source_name` must be the actual publication or community name from the input data (e.g. "Smashing Magazine", "Nielsen Norman Group", "Hacker News", "UX Collective", "CSS-Tricks"). Never use generic "rss" or "medium" as source_name.
 - **Reject explicitly:** general programming news unrelated to design, marketing/growth content, HR/career fluff, articles under 3 min read with no original insight
 
 ## Output format
@@ -56,7 +56,7 @@ Return strictly valid JSON matching this schema:
           "difficulty": "quick_read|deep_dive|technical|discussion",
           "sources": [
             {
-              "platform": "hackernews|reddit|rss|medium",
+              "platform": "hackernews|rss",
               "source_name": "Smashing Magazine",
               "url": "original discussion/article URL",
               "score": 247,
@@ -73,7 +73,7 @@ Return strictly valid JSON matching this schema:
     {
       "headline": "Short headline",
       "url": "https://...",
-      "platform": "hackernews|reddit|rss|medium"
+      "platform": "hackernews|rss"
     }
   ],
   "meta": {

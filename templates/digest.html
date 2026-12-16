@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "components/item_card.html" import item_card %}
 
-{% block title %}Ketchup #{{ digest.number }} — {{ digest.digest_type }}{% endblock %}
+{% block title %}Ketchup #{{ digest.number }} · {{ digest_name }}{% endblock %}
 
 {% block content %}
 <article class="digest">
     <header class="digest-header">
         <h1>Ketchup #{{ digest.number }}</h1>
-        <p class="digest-date">{{ digest.digest_type }} · Week of {{ digest.period_end }}</p>
+        <p class="digest-date">{{ digest_name }} · Week of {{ digest.period_end }}</p>
     </header>
 
     <div class="digest-intro">
@@ -32,7 +32,7 @@
             {% for mention in digest.content.honorable_mentions %}
             <li>
                 <a href="{{ mention.url }}" target="_blank" rel="noopener">{{ mention.headline }}</a>
-                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ mention.platform | urlhost if mention.platform.startswith('http') else mention.platform | capitalize }}</a>
+                <a href="{{ mention.url }}" class="source-badge source-{{ mention.platform }}" target="_blank" rel="noopener">{{ "Hacker News" if mention.platform == "hackernews" else mention.url | urlhost }}</a>
             </li>
             {% endfor %}
         </ul>

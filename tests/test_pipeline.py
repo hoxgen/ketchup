@@ -7,10 +7,8 @@ from src.config import (
     DigestConfig,
     HackerNewsSourceConfig,
     LLMConfig,
-    RedditSourceConfig,
     RSSSourceConfig,
     SourcesConfig,
-    SubredditConfig,
 )
 from src.db.database import Database
 from src.models import (
@@ -33,13 +31,10 @@ def digest_config():
         schedule="weekly:sunday:20:00",
         max_items=10,
         sources=SourcesConfig(
-            reddit=RedditSourceConfig(
-                subreddits=[SubredditConfig(name="r/test", min_score=5)],
-            ),
             hackernews=HackerNewsSourceConfig(min_points=20),
             rss=RSSSourceConfig(feeds=[]),
         ),
-        llm=LLMConfig(system_prompt_file="prompts/ux-tech.md"),
+        llm=LLMConfig(system_prompt_file="prompts/design.md"),
     )
 
 
@@ -105,12 +100,9 @@ async def test_pipeline_runs_end_to_end(
     ]
 
     with (
-        patch("src.pipeline.RedditFetcher") as mock_reddit,
         patch("src.pipeline.HackerNewsFetcher") as mock_hn,
         patch("src.pipeline.synthesize", new_callable=AsyncMock, return_value=mock_digest_output),
-        patch("src.pipeline.generate_static_html", return_value=tmp_path / "output.html"),
     ):
-        mock_reddit.return_value.fetch = AsyncMock(return_value=mock_items)
         mock_hn.return_value.fetch = AsyncMock(return_value=mock_items)
 
         await run_digest_pipeline("test-digest", digest_config, app_settings, db)
@@ -118,6 +110,7 @@ async def test_pipeline_runs_end_to_end(
     # Verify digest was stored
     rows = await db.execute_fetchall("SELECT * FROM digests WHERE digest_type = 'test-digest'")
     assert len(rows) == 1
+    assert rows[0]["items_fetched"] == 1
     assert rows[0]["number"] == 1
     assert rows[0]["digest_type"] == "test-digest"
 
@@ -157,12 +150,9 @@ async def test_pipeline_increments_digest_number(
     ]
 
     with (
-        patch("src.pipeline.RedditFetcher") as mock_reddit,
         patch("src.pipeline.HackerNewsFetcher") as mock_hn,
         patch("src.pipeline.synthesize", new_callable=AsyncMock, return_value=mock_digest_output),
-        patch("src.pipeline.generate_static_html", return_value=tmp_path / "out.html"),
     ):
-        mock_reddit.return_value.fetch = AsyncMock(return_value=mock_items)
         mock_hn.return_value.fetch = AsyncMock(return_value=mock_items)
 
         await run_digest_pipeline("test-digest", digest_config, app_settings, db)
@@ -174,14 +164,45 @@ async def test_pipeline_increments_digest_number(
 
 
 async def test_pipeline_aborts_on_no_items(digest_config, app_settings, db):
-    with (
-        patch("src.pipeline.RedditFetcher") as mock_reddit,
-        patch("src.pipeline.HackerNewsFetcher") as mock_hn,
-    ):
-        mock_reddit.return_value.fetch = AsyncMock(return_value=[])
+    with patch("src.pipeline.HackerNewsFetcher") as mock_hn:
         mock_hn.return_value.fetch = AsyncMock(return_value=[])
 
         await run_digest_pipeline("test-digest", digest_config, app_settings, db)
 
     rows = await db.execute_fetchall("SELECT * FROM digests")
     assert len(rows) == 0  # Nothing stored
+
+
+async def test_pipeline_survives_triage_failure(app_settings, db, mock_digest_output):
+    config = DigestConfig(
+        name="T",
+        language="en",
+        schedule="weekly:sunday:20:00",
+        sources=SourcesConfig(hackernews=HackerNewsSourceConfig()),
+        llm=LLMConfig(
+            system_prompt_file="prompts/design.md",
+            triage_prompt_file="prompts/triage_design.md",
+        ),
+    )
+    item = RawItem(
+        source_type="hackernews",
+        source_name="HN",
+        external_id="9",
+        url="https://e.com/x",
+        title="X",
+    )
+    failing_client = AsyncMock()
+    failing_client.chat.completions.create.side_effect = RuntimeError("boom")
+
+    with (
+        patch("src.pipeline.HackerNewsFetcher") as mock_hn,
+        patch("src.pipeline.make_client", return_value=failing_client),
+        patch(
+            "src.pipeline.synthesize", new_callable=AsyncMock, return_value=mock_digest_output
+        ) as mock_synth,
+    ):
+        mock_hn.return_value.fetch = AsyncMock(return_value=[item])
+        number = await run_digest_pipeline("t", config, app_settings, db)
+
+    assert number == 1
+    assert [i.title for i in mock_synth.call_args.kwargs["items"]] == ["X"]

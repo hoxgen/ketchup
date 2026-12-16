@@ -23,7 +23,6 @@ env/
 
 # Data (runtime)
 data/*.db
-data/digests/
 
 # OS
 .DS_Store
@@ -39,5 +38,3 @@ logs/
 # Git worktrees
 .worktrees/
 
-# Docker
-docker-compose.override.yml
