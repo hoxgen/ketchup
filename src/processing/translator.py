@@ -7,6 +7,7 @@ model leaves out stays in English, so a partial answer still gives a usable dige
 
 import json
 import logging
+import time
 
 from openai import AsyncOpenAI
 from pydantic import BaseModel
@@ -71,23 +72,41 @@ async def translate_digest(
     client: AsyncOpenAI,
     model: str,
     prompt_file: str = "prompts/translate.md",
+    chunk_size: int | None = None,
 ) -> DigestOutput:
+    """chunk_size splits the texts into several requests: small local models keep a short
+    context and one broken answer costs only its chunk (those texts stay English)."""
     source = _texts(digest)
     system_prompt = load_prompt(prompt_file).replace("{language}", LANGUAGE_NAMES.get(lang, lang))
-    payload = json.dumps([{"id": k, "text": v} for k, v in source.items()], ensure_ascii=False)
-    data = await complete_json(
-        client,
-        model,
-        system_prompt,
-        payload,
-        temperature=0.2,
-        label=f"Translation ({lang})",
-        schema=_Translation,
-    )
-    got = {t.id: t.text for t in _Translation.model_validate(data).texts if t.id in source}
+    entries = [{"id": k, "text": v} for k, v in source.items()]
+    size = chunk_size or len(entries)
+    started = time.monotonic()
+    got: dict[str, str] = {}
+    for start in range(0, len(entries), size):
+        chunk = entries[start : start + size]
+        try:
+            data = await complete_json(
+                client,
+                model,
+                system_prompt,
+                json.dumps(chunk, ensure_ascii=False),
+                temperature=0.2,
+                label=f"Translation ({lang}, {model}, {start + len(chunk)}/{len(entries)})",
+                schema=_Translation,
+            )
+            texts = _Translation.model_validate(data).texts
+        except Exception as e:
+            if chunk_size is None:
+                raise
+            logger.warning("Translation chunk at %d failed, left in English: %s", start, e)
+            continue
+        got.update({t.id: t.text for t in texts if t.id in source and t.text.strip()})
     missing = len(source) - len(got)
     if missing:
         logger.warning(
             "Translation (%s): %d of %d texts left in English", lang, missing, len(source)
         )
-    return _apply(digest, got)
+    out = _apply(digest, got)
+    out.meta.translated_by = model
+    out.meta.translation_seconds = round(time.monotonic() - started, 1)
+    return out
