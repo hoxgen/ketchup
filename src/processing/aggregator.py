@@ -88,7 +88,8 @@ def _merge_group(norm_url: str, group: list[RawItem]) -> RawItem:
         published_at=base.published_at,
         snippet=snippet,
         discussion_url=discussion_url,
-        metadata={"sources": sources},
+        # Keep fetcher metadata (e.g. tweet author and reposts) next to the merged sources.
+        metadata={**base.metadata, "sources": sources},
     )
 
 
