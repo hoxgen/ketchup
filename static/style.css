@@ -381,19 +381,19 @@ p {
 
 .btn-epub {
   display: inline-block;
-  margin-top: 0.75rem;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--color-border, #ddd);
-  border-radius: 4px;
-  font-size: 0.85rem;
-  color: var(--color-text-secondary, #555);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
   text-decoration: none;
   transition: border-color var(--transition), color var(--transition);
 }
 
 .btn-epub:hover {
-  border-color: var(--color-text, #333);
-  color: var(--color-text, #333);
+  border-color: var(--text);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -493,6 +493,10 @@ p {
   }
 
   .honorable-mentions li {
-    flex-wrap: wrap;
+    display: block;
+  }
+
+  .honorable-mentions li::before {
+    margin-right: var(--space-sm);
   }
 }

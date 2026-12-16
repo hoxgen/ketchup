@@ -195,7 +195,14 @@ async def get_digest(request: Request, digest_type: str, number: int):
     digest["content"] = json.loads(digest["content"])
 
     return templates.TemplateResponse(
-        request, "digest.html", {"digest": digest, "feeds": _feeds(), "active_feed": digest_type}
+        request,
+        "digest.html",
+        {
+            "digest": digest,
+            "digest_name": cfg.name if (cfg := digest_configs.get(digest_type)) else digest_type,
+            "feeds": _feeds(),
+            "active_feed": digest_type,
+        },
     )
 
 
