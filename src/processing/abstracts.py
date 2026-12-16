@@ -33,9 +33,14 @@ async def _server_up(base_url: str) -> bool:
         return False
 
 
+# "Here's a 2-3 sentence abstract of the article for a UX designer:" and the like
+_PREAMBLE = re.compile(r"^(here(?:'|’)?s|here is|sure[,!]?)[^:\n]{0,120}:\s*", re.IGNORECASE)
+
+
 def _clean(text: str) -> str:
     text = re.sub(r"[*_#`]+", "", text)  # small models add markdown despite the prompt
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return _PREAMBLE.sub("", text)
 
 
 def make_local_client(config: AbstractsConfig) -> AsyncOpenAI:
