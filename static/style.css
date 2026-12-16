@@ -527,6 +527,32 @@ p {
   color: var(--text-muted);
 }
 
+/* Model variants of one issue, for comparing local and hosted models */
+.variant-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-bottom: var(--space-lg);
+}
+
+.variant-switch a.meta-chip {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--text-muted);
+}
+
+.variant-switch a.meta-chip:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.variant-switch a.meta-chip[aria-current] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
 .notice {
   font-size: var(--text-sm);
   color: var(--text-muted);

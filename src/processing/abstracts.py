@@ -38,6 +38,30 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def make_local_client(config: AbstractsConfig) -> AsyncOpenAI:
+    return AsyncOpenAI(base_url=config.base_url, api_key="ollama", timeout=config.timeout)
+
+
+async def abstract_for(client: AsyncOpenAI, config: AbstractsConfig, item: RawItem) -> str | None:
+    """One abstract, not stored. Raises APIConnectionError when the server is gone."""
+    try:
+        resp = await client.chat.completions.create(
+            model=config.model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": load_prompt(config.prompt_file)},
+                {"role": "user", "content": f"Title: {item.title}\n\n{item.content[:INPUT_CHARS]}"},
+            ],
+        )
+    except APIConnectionError:
+        raise
+    except APIError as e:
+        logger.warning("Abstracts: failed for %s: %s", item.url, e)
+        return None
+    text = _clean(resp.choices[0].message.content or "")
+    return text if len(text) >= MIN_ABSTRACT_CHARS else None
+
+
 async def add_abstracts(items: list[RawItem], db: Database, config: AbstractsConfig) -> None:
     """Fill item.abstract in place for items with article text, best first."""
     todo = [it for it in items if it.content and not it.abstract]
@@ -65,28 +89,16 @@ async def add_abstracts(items: list[RawItem], db: Database, config: AbstractsCon
         logger.warning("Abstracts: local LLM at %s not reachable, skipping", config.base_url)
         return
 
-    client = AsyncOpenAI(base_url=config.base_url, api_key="ollama", timeout=config.timeout)
-    system_prompt = load_prompt(config.prompt_file)
+    client = make_local_client(config)
     started = time.monotonic()
     done = 0
     for it, url in missing:
         try:
-            resp = await client.chat.completions.create(
-                model=config.model,
-                temperature=0.2,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": f"Title: {it.title}\n\n{it.content[:INPUT_CHARS]}"},
-                ],
-            )
+            text = await abstract_for(client, config, it)
         except APIConnectionError as e:
             logger.warning("Abstracts: server went away (%s), stopping", e)
             break
-        except APIError as e:
-            logger.warning("Abstracts: failed for %s: %s", it.url, e)
-            continue
-        text = _clean(resp.choices[0].message.content or "")
-        if len(text) < MIN_ABSTRACT_CHARS:
+        if not text:
             continue
         it.abstract = text
         done += 1

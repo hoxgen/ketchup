@@ -106,6 +106,33 @@ async def fetch_for_digest(
         await mark_fetch_run(digest_id, db)
 
 
+def row_to_item(row: dict) -> RawItem | None:
+    """RawItem from an items row; None for a malformed row."""
+    try:
+        meta = json.loads(row["metadata"] or "{}")
+        published_at = datetime.fromisoformat(row["published_at"]) if row["published_at"] else None
+    except (ValueError, TypeError):
+        logger.warning("Skipping malformed item %s", row["external_id"])
+        return None
+    primary = (meta.get("sources") or [{}])[0]
+    return RawItem(
+        source_type=primary.get("source_type", "unknown"),
+        source_name=primary.get("source_name", "unknown"),
+        external_id=row["external_id"] or "",
+        url=row["url"],
+        title=row["title"],
+        score=row["score"],
+        comment_count=row["comment_count"],
+        author=row["author"],
+        published_at=published_at,
+        snippet=row["snippet"],
+        content=row["content"],
+        abstract=row["abstract"],
+        discussion_url=primary.get("discussion_url"),
+        metadata=meta,
+    )
+
+
 async def load_recent_items(db: Database, window_days: int) -> list[RawItem]:
     """Items first stored within the window, from earlier daily fetches.
 
@@ -118,36 +145,7 @@ async def load_recent_items(db: Database, window_days: int) -> list[RawItem]:
         (since,),
     )
 
-    items: list[RawItem] = []
-    for row in rows:
-        try:
-            meta = json.loads(row["metadata"] or "{}")
-            published_at = (
-                datetime.fromisoformat(row["published_at"]) if row["published_at"] else None
-            )
-        except (ValueError, TypeError):
-            logger.warning("Skipping malformed item %s", row["external_id"])
-            continue
-
-        primary = (meta.get("sources") or [{}])[0]
-        items.append(
-            RawItem(
-                source_type=primary.get("source_type", "unknown"),
-                source_name=primary.get("source_name", "unknown"),
-                external_id=row["external_id"] or "",
-                url=row["url"],
-                title=row["title"],
-                score=row["score"],
-                comment_count=row["comment_count"],
-                author=row["author"],
-                published_at=published_at,
-                snippet=row["snippet"],
-                content=row["content"],
-                abstract=row["abstract"],
-                discussion_url=primary.get("discussion_url"),
-                metadata=meta,
-            )
-        )
+    items = [it for row in rows if (it := row_to_item(row))]
     return items
 
 
@@ -224,6 +222,7 @@ async def run_digest_pipeline(
         model=settings.llm_model,
     )
     meta = digest_output.meta
+    meta.abstracts_by = llm.abstracts.model if llm.abstracts else None
     meta.items_fetched = len(pool)
     meta.sources_processed = len({i.source_name for i in pool})
     meta.items_by_source = dict(Counter(i.source_type for i in pool))

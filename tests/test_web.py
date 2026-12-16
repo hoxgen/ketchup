@@ -190,3 +190,28 @@ async def test_archive_in_czech_uses_plural(client):
     resp = await client.get("/archive?feed=ux-tech&lang=cs")
     assert "<h1>Archiv</h1>" in resp.text
     assert "1 článek" in resp.text
+
+
+async def test_model_variants_switch(client, test_db):
+    cs = json.loads(json.dumps(SAMPLE_CONTENT))
+    cs["intro"] = "Překlad hlavním modelem."
+    cs["meta"]["translated_by"] = "gpt-5.5"
+    local = json.loads(json.dumps(cs))
+    local["intro"] = "Překlad lokálním modelem."
+    local["meta"]["translated_by"] = "gemma3:12b"
+    await test_db.execute(
+        "UPDATE digests SET translations = ? WHERE number = 1",
+        (json.dumps({"cs": cs, "cs@gemma3:12b": local}),),
+    )
+
+    resp = await client.get("/ux-tech/1?lang=cs")
+    assert "Překlad hlavním modelem." in resp.text
+    assert "variant-switch" in resp.text and "gemma3:12b" in resp.text
+
+    resp = await client.get("/ux-tech/1?lang=cs&v=cs%40gemma3%3A12b")
+    assert "Překlad lokálním modelem." in resp.text
+
+    # A variant of the other language is ignored; English has one variant, so no switch.
+    resp = await client.get("/ux-tech/1?lang=en&v=cs%40gemma3%3A12b")
+    assert "This week was dominated" in resp.text
+    assert "variant-switch" not in resp.text

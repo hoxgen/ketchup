@@ -78,3 +78,34 @@ async def test_translation_applies_texts_and_keeps_facts():
     assert DIGEST.intro == "Intro text"  # original untouched
     system = client.chat.completions.create.call_args.kwargs["messages"][0]["content"]
     assert "Czech" in system
+
+
+async def test_chunked_translation_survives_a_broken_chunk():
+    good = MagicMock()
+    good.choices = [
+        MagicMock(
+            message=MagicMock(
+                content=json.dumps(
+                    {
+                        "texts": [
+                            {"id": "intro", "text": "Úvod"},
+                            {"id": "s0.title", "text": "Sekce"},
+                        ]
+                    }
+                )
+            )
+        )
+    ]
+    good.usage = MagicMock(prompt_tokens=1, completion_tokens=1)
+    bad = MagicMock()
+    bad.choices = [MagicMock(message=MagicMock(content="not json"))]
+    bad.usage = good.usage
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=[good, bad, bad, bad, bad])
+
+    cs = await translate_digest(DIGEST, "cs", client, "gemma3:4b", chunk_size=2)
+
+    assert cs.intro == "Úvod"
+    assert cs.sections[0].items[0].headline == "Head"  # broken chunk stays English
+    assert cs.meta.translated_by == "gemma3:4b"
+    assert client.chat.completions.create.await_count == 4  # 7 texts in chunks of 2

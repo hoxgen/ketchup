@@ -137,8 +137,8 @@ async def get_latest_digest(request: Request, digest_type: str):
     return await get_digest(request, digest_type, rows[0]["number"])
 
 
-def _epub_response(row: dict, lang: str) -> Response:
-    content, missing = localized_content(row, lang)
+def _epub_response(row: dict, lang: str, variant: str | None = None) -> Response:
+    content, missing = localized_content(row, lang, variant)
     if missing:
         lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
     digest_output = DigestOutput(**content)
@@ -166,7 +166,7 @@ async def get_latest_epub(request: Request, digest_type: str):
     )
     if not rows:
         raise HTTPException(status_code=404, detail="No digests found")
-    return _epub_response(dict(rows[0]), request_lang(request))
+    return _epub_response(dict(rows[0]), request_lang(request), request.query_params.get("v"))
 
 
 @app.get("/{digest_type}/{number}/epub")
@@ -178,7 +178,7 @@ async def get_digest_epub(request: Request, digest_type: str, number: int):
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Digest not found")
-    return _epub_response(dict(rows[0]), request_lang(request))
+    return _epub_response(dict(rows[0]), request_lang(request), request.query_params.get("v"))
 
 
 @app.get("/debug/items", response_class=HTMLResponse)
@@ -234,7 +234,9 @@ async def get_digest(request: Request, digest_type: str, number: int):
 
     digest = dict(rows[0])
     lang = request_lang(request)
-    content, missing = localized_content(digest, lang)
+    variant = request.query_params.get("v")
+    content, missing = localized_content(digest, lang, variant)
+    variants = content_variants(digest, lang)
     digest["content"] = content
     cfg = app_config.digests.get(digest_type)
     digest["name"] = cfg.name if cfg else digest_type
@@ -248,20 +250,45 @@ async def get_digest(request: Request, digest_type: str, number: int):
             "feeds": _feeds(),
             "active_feed": digest_type,
             "missing_translation": missing,
+            "variants": variants if len(variants) > 1 else [],
+            "current_variant": variant if variant in {v["key"] for v in variants} else lang,
         },
     )
 
 
-def localized_content(row: dict, lang: str) -> tuple[dict, bool]:
-    """Digest content in the language, or the original. Second value: translation missing."""
+def localized_content(row: dict, lang: str, variant: str | None = None) -> tuple[dict, bool]:
+    """Digest content in the language, or the original. Second value: translation missing.
+
+    variant picks a model variant stored next to the translations, e.g. "cs@gemma3:12b"."""
     original = json.loads(row["content"])
     source_lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
+    translations = json.loads(row.get("translations") or "{}")
+    if variant and variant.startswith(f"{lang}@") and variant in translations:
+        return translations[variant], False
     if lang == source_lang:
         return original, False
-    translations = json.loads(row.get("translations") or "{}")
     if lang in translations:
         return translations[lang], False
     return original, True
+
+
+def content_variants(row: dict, lang: str) -> list[dict]:
+    """Model variants of the language for the comparison switch: [{key, label}].
+
+    A translation is labelled by its translating model, the original by its abstract model."""
+    source_lang = cfg.language if (cfg := app_config.digests.get(row["digest_type"])) else "en"
+    translations = json.loads(row.get("translations") or "{}")
+    base = json.loads(row["content"]) if lang == source_lang else translations.get(lang)
+    out = []
+    if base:
+        meta = base.get("meta", {})
+        out.append(
+            {"key": lang, "label": meta.get("translated_by") or meta.get("abstracts_by") or "—"}
+        )
+    for key in sorted(translations):
+        if key.startswith(f"{lang}@"):
+            out.append({"key": key, "label": key.split("@", 1)[1]})
+    return out
 
 
 @app.get("/api/digest/{digest_type}/latest")

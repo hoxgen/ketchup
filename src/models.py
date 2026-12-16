@@ -80,6 +80,9 @@ class DigestMeta(BaseModel):
     items_fetched: int = 0
     items_selected: int = 0
     model: str = ""
+    translated_by: str | None = None  # model of this translation; None for the original
+    abstracts_by: str | None = None  # local model that wrote the mention abstracts
+    translation_seconds: float | None = None
     generated_at: str = ""
     items_by_source: dict[str, int] = {}
     selected_by_source: dict[str, int] = {}

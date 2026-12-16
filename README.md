@@ -99,3 +99,10 @@ libraries are removed), models on `/mnt/fast/src/.ollama-models`, service
 `deploy/ollama.service` (copy to `~/.config/systemd/user/`). When the server is down the
 step is skipped.
 
+To compare models, add variants of an issue; the digest page then shows a switch
+(EN: who wrote the abstracts, CS: who translated):
+
+    run_pipeline.py -d design --abstracts 3 --model gemma3:12b          # en@gemma3:12b
+    run_pipeline.py -d design --translate 3 --model gemma3:12b \
+        --base-url http://127.0.0.1:11434/v1                            # cs@gemma3:12b
+

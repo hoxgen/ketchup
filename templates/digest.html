@@ -16,6 +16,16 @@
         </p>
     </header>
 
+    {% if variants %}
+    <nav class="variant-switch" aria-label="{{ t.variant_original if lang == 'en' else t.variant_translation }}">
+        <span class="meta-label">{{ t.variant_original if lang == 'en' else t.variant_translation }}</span>
+        {% for v in variants %}
+        <a href="?lang={{ lang }}&amp;v={{ v.key | urlencode }}" class="meta-chip"
+           {% if v.key == current_variant %}aria-current="true"{% endif %}>{{ v.label }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+
     {% if missing_translation %}
     <p class="notice">{{ t.missing_translation }}</p>
     {% endif %}
@@ -99,7 +109,7 @@
             {% endfor %}
         </p>
         {% endif %}
-        <a href="/{{ digest.digest_type }}/{{ digest.number }}/epub?lang={{ lang }}" class="btn-epub">{{ t.download_epub }}</a>
+        <a href="/{{ digest.digest_type }}/{{ digest.number }}/epub?lang={{ lang }}{% if current_variant != lang %}&amp;v={{ current_variant | urlencode }}{% endif %}" class="btn-epub">{{ t.download_epub }}</a>
     </footer>
 </article>
 {% endblock %}
