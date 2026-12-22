@@ -7,12 +7,12 @@ Used to compare local models with the hosted one on identical input.
 import logging
 import time
 
-from openai import APIConnectionError, AsyncOpenAI
+from openai import APIConnectionError
 from pydantic import BaseModel
 
 from src.config import AbstractsConfig
 from src.models import DigestOutput, RawItem
-from src.processing.abstracts import INPUT_CHARS, _clean, abstract_for
+from src.processing.abstracts import INPUT_CHARS, _clean, abstract_for, make_local_client
 from src.processing.llm import complete_json, load_prompt
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ async def rewrite_with_model(
 ) -> DigestOutput:
     """sources_by_entry: {"s0.i1": [items], "m3": [item]}. Entries without material keep the
     original text and are counted in the log."""
-    client = AsyncOpenAI(base_url=config.base_url, api_key="ollama", timeout=config.timeout)
+    client = make_local_client(config)
     system_prompt = load_prompt(SUMMARY_PROMPT)
     out = digest.model_copy(deep=True)
     started = time.monotonic()

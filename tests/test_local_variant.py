@@ -66,7 +66,7 @@ async def test_rewrite_keeps_structure_and_marks_model():
     client = MagicMock()
     client.chat.completions.create = AsyncMock(return_value=resp)
     with (
-        patch.object(local_variant, "AsyncOpenAI", return_value=client),
+        patch.object(local_variant, "make_local_client", return_value=client),
         patch.object(local_variant, "abstract_for", AsyncMock(return_value="Local abstract.")),
     ):
         out = await rewrite_with_model(
