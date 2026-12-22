@@ -127,6 +127,8 @@ class LLMConfig(BaseModel):
     abstracts: AbstractsConfig | None = None
     # Local models that also write each issue (en@model, cs@model) for the comparison switch.
     compare_models: list[str] = []
+    # Skip the variants when less memory is free (local 12B models need ~10 GB on CPU).
+    compare_min_memory_gb: float = 11.0
 
 
 class DigestConfig(BaseModel):

@@ -315,6 +315,8 @@ async def test_compare_variants_store_en_and_translation_of_own_text(
 
     with (
         patch("src.pipeline.server_up", AsyncMock(return_value=True)),
+        patch("src.pipeline.available_memory_gb", return_value=20.0),
+        patch("src.pipeline.loaded_models_gb", AsyncMock(return_value=0.0)),
         patch("src.pipeline.enrich_with_fulltext", AsyncMock()),
         patch("src.pipeline.rewrite_with_model", AsyncMock(return_value=local)),
         patch("src.pipeline.translate_digest", AsyncMock(return_value=translated)) as tr,
@@ -326,3 +328,20 @@ async def test_compare_variants_store_en_and_translation_of_own_text(
     assert variants["en@gemma3:12b"]["intro"] == "Local intro."
     assert variants["cs@gemma3:12b"]["intro"] == "Lokální úvod."
     assert tr.await_args.args[0].intro == "Local intro."  # translates its own variant
+
+
+async def test_compare_variants_skipped_when_memory_is_short(
+    digest_config, app_settings, db, mock_digest_output
+):
+    from src.pipeline import add_compare_variants
+
+    digest_config.llm.compare_models = ["gemma3:12b"]
+    await _store_issue(db, mock_digest_output)
+    with (
+        patch("src.pipeline.server_up", AsyncMock(return_value=True)),
+        patch("src.pipeline.available_memory_gb", return_value=6.0),
+        patch("src.pipeline.loaded_models_gb", AsyncMock(return_value=3.3)),
+        patch("src.pipeline.rewrite_with_model", AsyncMock()) as rewrite,
+    ):
+        await add_compare_variants("test-digest", 1, digest_config, app_settings, db)
+    rewrite.assert_not_awaited()
