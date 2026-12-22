@@ -6,6 +6,7 @@ Type=oneshot
 WorkingDirectory=%h/apps/ketchup
 EnvironmentFile=%h/.config/ketchup/env
 ExecStart=%h/apps/ketchup/.venv/bin/python scripts/run_pipeline.py
-TimeoutStartSec=1h
+# Comparison variants by a local model (llm.compare_models) add ~1.5 h on CPU.
+TimeoutStartSec=4h
 NoNewPrivileges=true
 PrivateTmp=true
