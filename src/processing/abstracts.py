@@ -37,6 +37,29 @@ async def server_up(base_url: str) -> bool:
 _PREAMBLE = re.compile(r"^(here(?:'|’)?s|here is|sure[,!]?)[^:\n]{0,120}:\s*", re.IGNORECASE)
 
 
+def available_memory_gb() -> float:
+    """MemAvailable from /proc/meminfo, in GB; infinity where it cannot be read."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1024**2
+    except OSError:
+        pass
+    return float("inf")
+
+
+async def loaded_models_gb(base_url: str) -> float:
+    """Memory held by models Ollama has loaded (freed when it switches models)."""
+    root = base_url.removesuffix("/").removesuffix("/v1")
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            models = (await client.get(f"{root}/api/ps")).json().get("models", [])
+    except (httpx.HTTPError, ValueError):
+        return 0.0
+    return sum(m.get("size", 0) for m in models) / 1024**3
+
+
 def _clean(text: str) -> str:
     text = re.sub(r"[*_#`]+", "", text)  # small models add markdown despite the prompt
     text = re.sub(r"\s+", " ", text).strip()

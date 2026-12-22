@@ -13,7 +13,12 @@ from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.fetchers.x import XFetcher
 from src.models import DigestOutput, RawItem
-from src.processing.abstracts import add_abstracts, server_up
+from src.processing.abstracts import (
+    add_abstracts,
+    available_memory_gb,
+    loaded_models_gb,
+    server_up,
+)
 from src.processing.aggregator import aggregate
 from src.processing.fulltext import enrich_with_fulltext
 from src.processing.llm import make_client
@@ -380,6 +385,14 @@ async def add_compare_variants(
     config = digest_config.llm.abstracts or AbstractsConfig()
     if not await server_up(config.base_url):
         logger.warning("Compare variants skipped: local LLM at %s not reachable", config.base_url)
+        return
+    free = available_memory_gb() + await loaded_models_gb(config.base_url)
+    if free < digest_config.llm.compare_min_memory_gb:
+        logger.warning(
+            "Compare variants skipped: %.1f GB memory free, %.1f GB needed",
+            free,
+            digest_config.llm.compare_min_memory_gb,
+        )
         return
     for model in models:
         try:
