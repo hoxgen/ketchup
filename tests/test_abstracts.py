@@ -33,7 +33,7 @@ def _fake_openai(text: str) -> MagicMock:
 
 async def test_skips_when_server_is_down(db):
     items = await aggregate([_item("https://b/1")], db)
-    with patch.object(abstracts, "_server_up", AsyncMock(return_value=False)):
+    with patch.object(abstracts, "server_up", AsyncMock(return_value=False)):
         await abstracts.add_abstracts(items, db, AbstractsConfig())
     assert items[0].abstract is None
 
@@ -44,7 +44,7 @@ async def test_writes_and_reuses_abstracts(db):
         "**The article** argues something concrete about design systems, tokens and their drift over time."
     )
     with (
-        patch.object(abstracts, "_server_up", AsyncMock(return_value=True)),
+        patch.object(abstracts, "server_up", AsyncMock(return_value=True)),
         patch.object(abstracts, "AsyncOpenAI", return_value=fake),
     ):
         await abstracts.add_abstracts(items, db, AbstractsConfig())
@@ -55,7 +55,7 @@ async def test_writes_and_reuses_abstracts(db):
     assert fake.chat.completions.create.await_count == 1
 
     again = [_item("https://b/1")]
-    with patch.object(abstracts, "_server_up", AsyncMock(side_effect=AssertionError)):
+    with patch.object(abstracts, "server_up", AsyncMock(side_effect=AssertionError)):
         await abstracts.add_abstracts(again, db, AbstractsConfig())  # from DB, no server call
     assert again[0].abstract == by_url["https://b/1"].abstract
 

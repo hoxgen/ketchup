@@ -24,7 +24,7 @@ INPUT_CHARS = 6000  # ~1,500 tokens: prompt processing on CPU runs ~60 tokens/s
 MIN_ABSTRACT_CHARS = 80
 
 
-async def _server_up(base_url: str) -> bool:
+async def server_up(base_url: str) -> bool:
     root = base_url.removesuffix("/").removesuffix("/v1")
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -90,7 +90,7 @@ async def add_abstracts(items: list[RawItem], db: Database, config: AbstractsCon
     if not missing:
         logger.info("Abstracts: %d from DB", len(stored))
         return
-    if not await _server_up(config.base_url):
+    if not await server_up(config.base_url):
         logger.warning("Abstracts: local LLM at %s not reachable, skipping", config.base_url)
         return
 

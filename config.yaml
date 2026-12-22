@@ -133,3 +133,4 @@ digests:
       abstracts:                  # local model via Ollama; skipped when it is not running
         model: gemma3:4b
         max_items: 30
+      compare_models: [gemma3:12b]  # variant of each issue for comparison (~80 min on CPU)

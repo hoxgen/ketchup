@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from openai import AsyncOpenAI
 
-from src.config import AppSettings, DigestConfig
+from src.config import AbstractsConfig, AppSettings, DigestConfig
 from src.db.database import Database
 from src.fetchers.bluesky import BlueskyFetcher
 from src.fetchers.hackernews import HackerNewsFetcher
@@ -13,13 +13,15 @@ from src.fetchers.reddit import RedditFetcher
 from src.fetchers.rss import RSSFetcher
 from src.fetchers.x import XFetcher
 from src.models import DigestOutput, RawItem
-from src.processing.abstracts import add_abstracts
+from src.processing.abstracts import add_abstracts, server_up
 from src.processing.aggregator import aggregate
 from src.processing.fulltext import enrich_with_fulltext
 from src.processing.llm import make_client
+from src.processing.local_variant import rewrite_with_model
 from src.processing.synthesizer import synthesize
 from src.processing.translator import translate_digest
 from src.processing.triage import triage_items
+from src.processing.url_normalizer import normalize_url
 from src.scheduler import mark_fetch_run
 
 logger = logging.getLogger(__name__)
@@ -261,4 +263,131 @@ async def run_digest_pipeline(
         len(pool),
         meta.items_selected,
     )
+    await add_compare_variants(digest_id, number, digest_config, settings, db)
     return number
+
+
+# --- Model variants: the same issue written by another model, for comparison in the UI ---
+
+
+async def _items_for(db: Database, urls: list[str]) -> list[RawItem]:
+    out, seen = [], set()
+    for url in urls:
+        norm = normalize_url(url)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        rows = await db.execute_fetchall("SELECT * FROM items WHERE normalized_url = ?", (norm,))
+        if rows and (item := row_to_item(rows[0])):
+            out.append(item)
+    return out
+
+
+async def _load_issue(db: Database, digest_id: str, number: int) -> tuple[DigestOutput, dict]:
+    rows = await db.execute_fetchall(
+        "SELECT content, translations FROM digests WHERE digest_type = ? AND number = ?",
+        (digest_id, number),
+    )
+    if not rows:
+        raise LookupError(f"Digest '{digest_id}' #{number} not found")
+    return (
+        DigestOutput.model_validate_json(rows[0]["content"]),
+        json.loads(rows[0]["translations"] or "{}"),
+    )
+
+
+async def _store_variant(db: Database, digest_id: str, number: int, key: str, content) -> None:
+    _, translations = await _load_issue(db, digest_id, number)  # fresh: others may have written
+    translations[key] = content.model_dump(mode="json")
+    await db.execute(
+        "UPDATE digests SET translations = ? WHERE digest_type = ? AND number = ?",
+        (json.dumps(translations), digest_id, number),
+    )
+    logger.info("Digest '%s' #%d: variant %s stored", digest_id, number, key)
+
+
+def _local_config(digest_config: DigestConfig, model: str, base_url: str | None):
+    base = digest_config.llm.abstracts or AbstractsConfig()
+    return base.model_copy(update={"model": model, **({"base_url": base_url} if base_url else {})})
+
+
+async def rewrite_variant(
+    digest_id: str,
+    number: int,
+    model: str,
+    digest_config: DigestConfig,
+    settings: AppSettings,
+    db: Database,
+    base_url: str | None = None,
+) -> None:
+    """en@<model>: same selection and headlines, summaries and abstracts by the model."""
+    digest, _ = await _load_issue(db, digest_id, number)
+    sources_by_entry = {}
+    for si, section in enumerate(digest.sections):
+        for ii, item in enumerate(section.items):
+            urls = [item.original_url] + [s.url for s in item.sources]
+            sources_by_entry[f"s{si}.i{ii}"] = await _items_for(db, urls)
+    for mi, mention in enumerate(digest.honorable_mentions):
+        sources_by_entry[f"m{mi}"] = await _items_for(db, [mention.url])
+    all_items = [it for items in sources_by_entry.values() for it in items]
+    await enrich_with_fulltext(all_items, db, settings.user_agent)
+
+    config = _local_config(digest_config, model, base_url)
+    variant = await rewrite_with_model(digest, sources_by_entry, config)
+    await _store_variant(db, digest_id, number, f"{digest_config.language}@{model}", variant)
+
+
+async def translate_variant(
+    digest_id: str,
+    number: int,
+    model: str,
+    digest_config: DigestConfig,
+    settings: AppSettings,
+    db: Database,
+    base_url: str | None = None,
+    chunk_size: int = 12,
+) -> None:
+    """<lang>@<model>: the model's translation of its own variant (or of the original)."""
+    digest, translations = await _load_issue(db, digest_id, number)
+    own = translations.get(f"{digest_config.language}@{model}")
+    if own:
+        digest = DigestOutput.model_validate(own)
+    client = (
+        AsyncOpenAI(base_url=base_url, api_key="local", timeout=3600)
+        if base_url
+        else make_client(settings)
+    )
+    for lang in digest_config.translations:
+        translated = await translate_digest(
+            digest,
+            lang,
+            client,
+            model=model,
+            prompt_file=digest_config.llm.translate_prompt_file,
+            chunk_size=chunk_size,
+        )
+        await _store_variant(db, digest_id, number, f"{lang}@{model}", translated)
+
+
+async def add_compare_variants(
+    digest_id: str, number: int, digest_config: DigestConfig, settings: AppSettings, db: Database
+) -> None:
+    """Variants by llm.compare_models (local, via Ollama). Runs after the issue is stored, so
+    it is readable meanwhile; skipped when the local server is down; failures only log."""
+    models = digest_config.llm.compare_models
+    if not models:
+        return
+    config = digest_config.llm.abstracts or AbstractsConfig()
+    if not await server_up(config.base_url):
+        logger.warning("Compare variants skipped: local LLM at %s not reachable", config.base_url)
+        return
+    for model in models:
+        try:
+            await rewrite_variant(
+                digest_id, number, model, digest_config, settings, db, base_url=config.base_url
+            )
+            await translate_variant(
+                digest_id, number, model, digest_config, settings, db, base_url=config.base_url
+            )
+        except Exception:
+            logger.exception("Variant by %s for '%s' #%d failed", model, digest_id, number)

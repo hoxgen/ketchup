@@ -99,7 +99,9 @@ libraries are removed), models on `/mnt/fast/src/.ollama-models`, service
 `deploy/ollama.service` (copy to `~/.config/systemd/user/`). When the server is down the
 step is skipped.
 
-To compare models, add variants of an issue; the digest page then shows a switch
+Each new issue also gets the variants of the models in `llm.compare_models` (now
+`gemma3:12b`), written after the issue is stored; skipped when Ollama is down. To compare
+models on an older issue: `run_pipeline.py -d design --variants 3 [--model M]`. Step by step, the digest page then shows a switch
 ("Texts by": the same selection and headlines, summaries and abstracts by that model;
 its Czech variant is that model's translation of its own English text):
 

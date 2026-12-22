@@ -125,6 +125,8 @@ class LLMConfig(BaseModel):
     translate_prompt_file: str = "prompts/translate.md"
     translate_model: str | None = None  # defaults to AppSettings.llm_model
     abstracts: AbstractsConfig | None = None
+    # Local models that also write each issue (en@model, cs@model) for the comparison switch.
+    compare_models: list[str] = []
 
 
 class DigestConfig(BaseModel):
