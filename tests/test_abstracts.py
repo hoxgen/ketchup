@@ -1,6 +1,9 @@
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
+import respx
 
 from src.config import AbstractsConfig
 from src.db.database import Database
@@ -66,3 +69,36 @@ def test_clean_strips_preamble_and_markdown():
     raw = "Here’s a 2-3 sentence abstract of the article for a UX designer: **Debugging** on devices matters."
     assert _clean(raw) == "Debugging on devices matters."
     assert _clean("Figma: agents drift.") == "Figma: agents drift."
+
+
+@respx.mock
+async def test_local_client_unloads_model_after_each_answer():
+    from src.processing.abstracts import local_client
+
+    respx.post("http://ollama.test/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "1",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "gemma3:12b",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "hi"},
+                    }
+                ],
+            },
+        )
+    )
+    unload = respx.post("http://ollama.test/api/generate").mock(return_value=httpx.Response(200))
+
+    client = local_client("http://ollama.test/v1", timeout=10)
+    await client.chat.completions.create(
+        model="gemma3:12b", messages=[{"role": "user", "content": "x"}]
+    )
+
+    assert unload.called
+    assert json.loads(unload.calls.last.request.content) == {"model": "gemma3:12b", "keep_alive": 0}

@@ -5,6 +5,7 @@ result is stored in items.abstract and reused. If the server is not running (e.g
 disk is not mounted), the step is skipped and the digest is built without abstracts.
 """
 
+import json
 import logging
 import re
 import time
@@ -66,8 +67,33 @@ def _clean(text: str) -> str:
     return _PREAMBLE.sub("", text)
 
 
+def local_client(base_url: str, timeout: float) -> AsyncOpenAI:
+    """OpenAI client for Ollama that unloads the model after every answer.
+
+    llama-server keeps a prompt cache of up to 8 GB in RAM and Ollama cannot limit it; on
+    16 GB with no swap a long run of gemma3:12b grew from 8.5 to 10.8 GB and was OOM-killed.
+    Unloading drops the cache; reloading from the page cache costs ~10-20 s a request.
+    """
+    root = base_url.removesuffix("/").removesuffix("/v1")
+
+    async def unload(response: httpx.Response) -> None:
+        try:
+            model = json.loads(response.request.content or b"{}").get("model")
+        except ValueError:
+            return
+        if model:
+            try:
+                async with httpx.AsyncClient(timeout=30.0) as c:
+                    await c.post(f"{root}/api/generate", json={"model": model, "keep_alive": 0})
+            except httpx.HTTPError as e:
+                logger.debug("Unload of %s failed: %s", model, e)
+
+    http = httpx.AsyncClient(timeout=timeout, event_hooks={"response": [unload]})
+    return AsyncOpenAI(base_url=base_url, api_key="ollama", timeout=timeout, http_client=http)
+
+
 def make_local_client(config: AbstractsConfig) -> AsyncOpenAI:
-    return AsyncOpenAI(base_url=config.base_url, api_key="ollama", timeout=config.timeout)
+    return local_client(config.base_url, config.timeout)
 
 
 async def abstract_for(client: AsyncOpenAI, config: AbstractsConfig, item: RawItem) -> str | None:

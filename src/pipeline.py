@@ -17,6 +17,7 @@ from src.processing.abstracts import (
     add_abstracts,
     available_memory_gb,
     loaded_models_gb,
+    local_client,
     server_up,
 )
 from src.processing.aggregator import aggregate
@@ -357,11 +358,7 @@ async def translate_variant(
     own = translations.get(f"{digest_config.language}@{model}")
     if own:
         digest = DigestOutput.model_validate(own)
-    client = (
-        AsyncOpenAI(base_url=base_url, api_key="local", timeout=3600)
-        if base_url
-        else make_client(settings)
-    )
+    client = local_client(base_url, timeout=3600) if base_url else make_client(settings)
     for lang in digest_config.translations:
         translated = await translate_digest(
             digest,
